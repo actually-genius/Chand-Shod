@@ -9,5 +9,8 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=1718
+      - DATA_DIR=/app/data
+      # Optional: comma-separated static API keys that persist independently of data/auth.json
+      # - API_KEYS=csk_your_static_key_here
     volumes:
       - ./data:/app/data

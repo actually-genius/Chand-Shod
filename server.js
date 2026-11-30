@@ -418,7 +418,20 @@ app.get('/api/logs/stream', requireWebAuth, (req, res) => {
 });
 
 // Start server and scraper
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   logger.info(`TGJU Scraper API & WebUI running at http://localhost:${PORT}`);
   scraperService.start();
 });
+
+function shutdown(signal) {
+  logger.info(`Received ${signal}, shutting down gracefully...`);
+  authService.flushPendingSave();
+  scraperService.stop();
+  server.close(() => {
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(0), 5000).unref();
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

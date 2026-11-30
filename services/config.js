@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const isPackaged = typeof process.pkg !== 'undefined' || Boolean(process.env.CAXA);
 const ROOT_DIR = isPackaged ? process.cwd() : path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DATA_DIR = path.join(ROOT_DIR, 'data');
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT_DIR, 'data');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 
 // Master catalog of all supported items
