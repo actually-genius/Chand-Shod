@@ -1,0 +1,13 @@
+services:
+  chand-shod:
+    build: .
+    image: chand-shod:latest
+    container_name: chand-shod
+    restart: unless-stopped
+    ports:
+      - "${PORT:-1718}:1718"
+    environment:
+      - NODE_ENV=production
+      - PORT=1718
+    volumes:
+      - ./data:/app/data

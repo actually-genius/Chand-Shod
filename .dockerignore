@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+npm-debug.log*
+
+# Git & Docs
+.git/
+.gitignore
+README.md
+readme_fa.md
+LICENSE
+
+# Build artifacts
+dist/
+build/
+out/
+bin/
+*.exe
+
+# Runtime data & secrets (mounted via volume at runtime)
+data/latest-rates.json
+data/*.tmp
+data/auth.json
+
+# Environment & Logs
+.env
+.env.*
+logs/
+*.log
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
