@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const isPackaged = typeof process.pkg !== 'undefined' || Boolean(process.env.CAXA);
 const ROOT_DIR = isPackaged ? process.cwd() : path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DATA_DIR = path.join(ROOT_DIR, 'data');
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT_DIR, 'data');
 const AUTH_FILE = path.join(DATA_DIR, 'auth.json');
 const SESSION_COOKIE_NAME = 'chandshod_session';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
@@ -18,6 +18,7 @@ class AuthService {
       apiKeys: [],
     };
     this.sessions = new Map(); // token -> { createdAt, expiresAt }
+    this.pendingSaveTimer = null;
     this.init();
   }
 
@@ -34,7 +35,12 @@ class AuthService {
         const raw = fs.readFileSync(AUTH_FILE, 'utf-8');
         this.authData = JSON.parse(raw);
       } catch (err) {
-        console.error('[AuthService] Error reading auth.json, reinitializing default:', err.message);
+        console.error('[AuthService] Error reading auth.json, backing up and reinitializing:', err.message);
+        try {
+          fs.copyFileSync(AUTH_FILE, `${AUTH_FILE}.corrupt-${Date.now()}`);
+        } catch {
+          // Ignore backup failure
+        }
         this.initializeDefaultPassword();
       }
     } else {
@@ -49,14 +55,40 @@ class AuthService {
     }
   }
 
-  save() {
+  save({ throwOnError = false } = {}) {
+    if (this.pendingSaveTimer) {
+      clearTimeout(this.pendingSaveTimer);
+      this.pendingSaveTimer = null;
+    }
     try {
       this.ensureDataDir();
-      const tmpFile = `${AUTH_FILE}.tmp`;
+      const tmpFile = `${AUTH_FILE}.${process.pid}.tmp`;
       fs.writeFileSync(tmpFile, JSON.stringify(this.authData, null, 2), 'utf-8');
       fs.renameSync(tmpFile, AUTH_FILE);
     } catch (err) {
       console.error('[AuthService] Failed to persist auth.json:', err.message);
+      if (throwOnError) {
+        throw new Error(`Failed to persist auth data to ${AUTH_FILE}: ${err.message}`);
+      }
+    }
+  }
+
+  scheduleSave() {
+    if (this.pendingSaveTimer) {
+      clearTimeout(this.pendingSaveTimer);
+    }
+    this.pendingSaveTimer = setTimeout(() => {
+      this.pendingSaveTimer = null;
+      this.save();
+    }, 500);
+    if (typeof this.pendingSaveTimer.unref === 'function') {
+      this.pendingSaveTimer.unref();
+    }
+  }
+
+  flushPendingSave() {
+    if (this.pendingSaveTimer) {
+      this.save();
     }
   }
 
@@ -113,7 +145,7 @@ class AuthService {
       isDefault: false,
       updatedAt: new Date().toISOString(),
     };
-    this.save();
+    this.save({ throwOnError: true });
     return true;
   }
 
@@ -172,7 +204,12 @@ class AuthService {
     };
 
     this.authData.apiKeys.unshift(keyRecord);
-    this.save();
+    try {
+      this.save({ throwOnError: true });
+    } catch (err) {
+      this.authData.apiKeys.shift();
+      throw err;
+    }
 
     return {
       id: keyRecord.id,
@@ -201,9 +238,17 @@ class AuthService {
     if (!key) {
       throw new Error('API key not found');
     }
+    const prevStatus = key.status;
+    const prevRevokedAt = key.revokedAt;
     key.status = 'revoked';
     key.revokedAt = new Date().toISOString();
-    this.save();
+    try {
+      this.save({ throwOnError: true });
+    } catch (err) {
+      key.status = prevStatus;
+      key.revokedAt = prevRevokedAt;
+      throw err;
+    }
     return true;
   }
 
@@ -212,8 +257,13 @@ class AuthService {
     if (index === -1) {
       throw new Error('API key not found');
     }
-    this.authData.apiKeys.splice(index, 1);
-    this.save();
+    const [removed] = this.authData.apiKeys.splice(index, 1);
+    try {
+      this.save({ throwOnError: true });
+    } catch (err) {
+      this.authData.apiKeys.splice(index, 0, removed);
+      throw err;
+    }
     return true;
   }
 
@@ -236,9 +286,25 @@ class AuthService {
         // Record usage
         key.lastUsedAt = new Date().toISOString();
         key.useCount = (key.useCount || 0) + 1;
-        // Save asynchronously/debounced to avoid blocking request
-        setTimeout(() => this.save(), 500);
+        // Debounced persist to avoid blocking request
+        this.scheduleSave();
         return key;
+      }
+    }
+
+    // Optional static API keys via API_KEYS environment variable (comma-separated)
+    if (process.env.API_KEYS) {
+      const envKeys = process.env.API_KEYS.split(',').map((k) => k.trim()).filter(Boolean);
+      for (const envKey of envKeys) {
+        const envBuffer = Buffer.from(crypto.createHash('sha256').update(envKey).digest('hex'), 'hex');
+        if (candidateBuffer.length === envBuffer.length && crypto.timingSafeEqual(candidateBuffer, envBuffer)) {
+          return {
+            id: 'env_key',
+            name: 'Environment API Key',
+            prefix: `${envKey.slice(0, 8)}...`,
+            status: 'active',
+          };
+        }
       }
     }
 
