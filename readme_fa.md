@@ -2,6 +2,7 @@
 
 موتور استخراج نرخ لحظه‌ای ارز، رمزارز، طلا و سکه از شبکه **TGJU** بر پایه‌ی **Bun**، **TypeScript** و **Hono** همراه با وب‌سرویس REST، داشبورد وب دوزبانه (فارسی راست‌به‌چپ و انگلیسی)، ذخیره‌سازی پایدار ضد ری‌استارت، استقرار داکر و پشتیبانی از پلن رایگان Vercel.
 
+- **نسخه آنلاین (Vercel):** [https://chand-shod.vercel.app](https://chand-shod.vercel.app)
 - **مستندات انگلیسی:** [README.md](README.md)
 - **راهنمای کامل استقرار و جمع‌آوری نسخه ۱.۰ (فارسی):** [docs/DEPLOYMENT_FA.md](docs/DEPLOYMENT_FA.md)
 - **راهنمای کامل استقرار و جمع‌آوری نسخه ۱.۰ (انگلیسی):** [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)

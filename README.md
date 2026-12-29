@@ -2,6 +2,7 @@
 
 A Bun, TypeScript, and Hono scraping engine and REST API for Iranian financial markets, foreign exchange, cryptocurrencies, gold, and coins sourced from TGJU (`tgju.org`), paired with a bilingual (English / Persian RTL) WebUI control console, crash-safe persistence, Docker support, and Vercel Free Tier deployment.
 
+- **Live Deployment (Vercel):** [https://chand-shod.vercel.app](https://chand-shod.vercel.app)
 - **Persian Documentation:** [readme_fa.md](readme_fa.md)
 - **Full Deployment & Legacy v1.0 Decommissioning Guide (EN):** [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 - **Full Deployment & Legacy v1.0 Decommissioning Guide (FA):** [docs/DEPLOYMENT_FA.md](docs/DEPLOYMENT_FA.md)
