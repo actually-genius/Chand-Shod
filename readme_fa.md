@@ -1,440 +1,225 @@
-# راهنمای موتور نرخ‌های چند شد؟ (Chand Shod? — TGJU Rates & Crypto Engine) 🚀
+# چند شد؟ (Chand Shod?) نسخه ۲.۰
 
-یک موتور جامع و مدرن بر پایه‌ی **Node.js** جهت استخراج (Scraping) نرخ لحظه‌ای طلا، سکه، ارزهای فیات و رمز ارزها از شبکه **TGJU** (شبکه اطلاع‌رسانی طلا، سکه و ارز - tgju.org) همراه با وب‌سرویس RESTful و رابط کاربری وب (WebUI) تعاملی، سیستم لاگ زنده (SSE) و قابلیت فیلتر و شخصی‌سازی داده‌های خروجی.
+موتور استخراج نرخ لحظه‌ای ارز، رمزارز، طلا و سکه از شبکه **TGJU** بر پایه‌ی **Bun**، **TypeScript** و **Hono** همراه با وب‌سرویس REST، داشبورد وب دوزبانه (فارسی راست‌به‌چپ و انگلیسی)، ذخیره‌سازی پایدار ضد ری‌استارت، استقرار داکر و پشتیبانی از پلن رایگان Vercel.
 
-این پروژه به منظور استخراج بی‌وقفه داده‌های بازارهای مالی ایران طراحی شده و قابلیت‌های متعددی از جمله پشتیبانی کامل از رمز ارزها، محاسبه نرخ‌های دلاری و تومانی، مدیریت حباب سکه، مدیریت دسترسی با کلیدهای API و تفکیک انواع «گِرم» را فراهم کرده است.
-
-> 🇬🇧 **English Documentation:** For the English version, please refer to [README.md](README.md).
-
----
-
-## 🌟 ویژگی‌های کلیدی
-
-1. **استخراج لحظه‌ای و پایدار از TGJU:**
-   - اتصال مستقیم به اندپوینت‌های اصلی AJAX شبکه TGJU (`https://call4.tgju.org/ajax.json`).
-   - ارسال هدرهای استاندارد مرورگر (`User-Agent`، `Referer`، `X-Requested-With`) به منظور شبیه‌سازی درخواست‌های معتبر.
-   - پایداری در برابر قطعی با کش هوشمند و ارسال فلگ `stale: true` هنگام بروز خطاهای شبکه.
-
-2. **پشتیبانی جامع از بیش از ۷۰ دارایی مالی:**
-   - **ارزهای فیات:** دلار بازار آزاد تهران، یورو، پوند، درهم امارات، لیر ترکیه، یوان چین، دلار کانادا، فرانک، روبل و ارزهای منطقه‌ای (دینار، افغانی، درام، منات و...).
-   - **رمز ارزها (Crypto):** بیت‌کوین (BTC)، اتریوم (ETH)، تتر (USDT)، سولانا (SOL)، ترون (TRON / TRX)، دوج‌کوین (DOGE)، تون‌کوین / گرام قدیم (TON)، بایننس کوین (BNB)، ریپل (XRP)، کاردانو (ADA) و توکن‌های طلا (PAXG، XAUT).
-   - **طلا و فلزات گرانبها:** طلای ۱۸ عیار، طلای ۲۴ عیار، مثقال، طلای آبشده نقدی عمده، طلای دست دوم، انس جهانی طلا، انس نقره، نقره ۹۹۹، پلاتین و پالادیوم.
-   - **سکه‌ها و حباب قیمتی:** سکه امامی، سکه بهار آزادی، نیم سکه، ربع سکه، انواع تک‌فروشی و حباب‌های قیمتی هر سکه.
-
-3. **ارزیابی دوگانه ارزهای دیجیتال (Dual-Denomination):**
-   - استخراج همزمان نرخ تومانی و نرخ جهانی دلاری رمز ارزها در یک قالب ساختاریافته.
-
-4. **مدیریت و تفکیک اختصاصی انواع «گِرم» (طلا، سکه، و هر ۳ توکن کریپتو):**
-   - در بازار طلا، سکه و سایت TGJU عنوان «گِرم» به دارایی‌های متفاوتی در سه دسته مجزا اطلاق می‌شود:
-     - **طلای خام و شمش:** `GERAM18` (هر گرم طلای ۱۸ عیار) و `GERAM24` (هر گرم طلای ۲۴ عیار خالص).
-     - **سکه‌های ضرب‌شده:** `GERAMI` (سکه گرمی بانک مرکزی) و `RETAIL_GERAMI` (سکه گرمی تک‌فروشی).
-     - **هر ۳ توکن کریپتو گرام در TGJU:**
-       - `GRAM1`: توکن گرام ردیف ۱ جدول کریپتو TGJU (شناسه ۱۷۶۴۲۷۹ - گرام پریو. تُن‌کوین)
-       - `GRAM2`: توکن گرام ردیف ۲ جدول کریپتو TGJU (شناسه ۱۷۶۴۲۹۳ - گرام پریو.تُن‌کوین)
-       - `TON`: توکن تون‌کوین / گرام ردیف ۳ جدول کریپتو TGJU (شناسه ۷۶۴۶۳۷ - TON تلگرام)
-       - `GRAM_CRYPTO`: نام مستعار عمومی معادل گرام شماره ۱
-     کاربر می‌تواند در پنل وب و داشبورد، هر یک از این موارد را به تفکیک فعال یا غیرفعال کند تا فقط موارد مدنظر در خروجی API ارسال شوند.
-
-5. **رابط کاربری تعاملی (WebUI Dashboard):**
-   - طراحی واکنش‌گرا با دو حالت تیره و روشن.
-   - کلیدهای سوییچ (Toggle) اختصاصی برای تک‌تک آیتم‌ها و ذخیره دائمی انتخاب‌ها در `data/config.json`.
-   - کنسول تست زنده API با قابلیت انتخاب پارامترها و کپی خروجی JSON.
-   - کنسول ترمینال لاگ‌های زنده با استفاده از **Server-Sent Events (SSE)** بدون نیاز به رفرش صفحه.
+- **مستندات انگلیسی:** [README.md](README.md)
+- **راهنمای کامل استقرار و جمع‌آوری نسخه ۱.۰ (فارسی):** [docs/DEPLOYMENT_FA.md](docs/DEPLOYMENT_FA.md)
+- **راهنمای کامل استقرار و جمع‌آوری نسخه ۱.۰ (انگلیسی):** [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 
 ---
 
-## 📂 ساختار پروژه
+## ویژگی‌های کلیدی نسخه ۲.۰
 
-```text
-chandshod/
-├── data/
-│   ├── config.json          # پیکربندی پایدار و انتخاب‌های فعال/غیرفعال آیتم‌ها
-│   └── auth.json            # هش رمز عبور و دایجست کلیدهای دسترسی API
-├── public/                  # دارایی‌های رابط کاربری وب (WebUI)
-│   ├── index.html           # ساختار داشبورد و کامپوننت‌های تعاملی
-│   ├── styles.css           # استایل‌های مدرن CSS، متغیرهای تم و ریسپانسیو
-│   └── app.js               # منطق کلاینت، اتصال SSE و تعامل با API
-├── services/
-│   ├── auth.js              # سیستم احراز هویت و مدیریت کلیدهای API
-│   ├── config.js            # تعریف متادیتا و کاتالوگ جامع دارایی‌ها (Master Items)
-│   ├── logger.js            # مدیریت لاگ‌های درون‌حافظه‌ای و زمان محلی تهران (UTC+03:30)
-│   └── scraper.js           # موتور هسته اسکرپر، پارس کردن مقادیر و زمان‌بندی دوره‌ای
-├── package.json             # تعاریف پکیج، اسکریپت‌ها و وابستگی‌ها (Express, Cors)
-├── server.js                # سرور Express و تعریف اندپوینت‌های REST و SSE
-├── README.md                # مستندات انگلیسی
-└── readme_fa.md             # مستندات فارسی
-```
+1. **ذخیره‌سازی پایدار (بدون از دست رفتن کلیدهای API پس از ری‌استارت):**
+   - **سرور شخصی / VPS / داکر / فایل اجرایی مستقل:** استفاده از موتور بومی `bun:sqlite` (`data/chand-shod.db`) با حالت `WAL` و `synchronous = FULL`. هش رمز عبور، کلیدهای API، آمار استفاده، نشست‌های ورود (Session)، انتخاب‌های فعال/غیرفعال و کش نرخ‌ها حتی پس از قطع برق یا ری‌استارت کامل سیستم حفظ می‌شوند.
+   - **انتقال خودکار داده‌های نسخه ۱.۰:** در اولین اجرا، فایل‌های قدیمی `data/auth.json`، `data/config.json` و `data/latest-rates.json` به صورت خودکار به دیتابیس SQLite منتقل شده و نسخه اصلی با پسوند `*.migrated.bak` نگهداری می‌شود.
+   - **پشتیبانی از پلن رایگان Vercel (Hobby):** در صورت اتصال دیتابیس رایگان Upstash Redis (`vercel install upstash`)، تمام امکانات مدیریتی داشبورد به صورت پایدار کار می‌کند؛ بدون دیتابیس نیز در حالت بدون پایگاه داده (`Env Stateless`) با متغیرهای `ADMIN_PASSWORD`، `AUTH_SECRET` و `API_KEYS` فوراً اجرا می‌شود.
+   - **پشتیبان‌گیری و انتقال کلیدها بین سرورها:** از طریق داشبورد یا CLI (`bun run cli backup export/import`) می‌توانید از کلیدهای هش‌شده و تنظیمات فایل JSON بگیرید و بدون نیاز به تغییر کلید ربات‌ها به سرور جدید، داکر یا ورسل منتقل شوید.
+
+2. **پوشش کامل ۷۳ دارایی مالی با Failover خودکار بین نودهای TGJU:**
+   - **ارزهای فیات (`fiat`):** دلار آزاد (USD)، یورو (EUR)، پوند (GBP)، درهم (AED)، لیر ترکیه (TRY)، یوان (CNY)، دلار کانادا و استرالیا، فرانک، روبل، ین، دینار عراق و کویت، ریال عربستان و قطر، افغانی و سایر ارزها.
+   - **رمزارزها (`crypto`):** بیت‌کوین (BTC)، اتریوم (ETH)، تتر (USDT)، سولانا (SOL)، ترون (`TRON` و `TRX`)، دوج‌کوین (DOGE)، بایننس کوین، ریپل، کاردانو، لایت‌کوین، شیبا، پولکادات، آوالانچ، چین‌لینک و هر ۳ توکن گرام در جدول TGJU (`GRAM1`، `GRAM2`، `TON`، `GRAM_CRYPTO`) با نمایش همزمان قیمت تومانی و دلاری.
+   - **طلا و فلزات (`gold`):** گرم ۱۸ عیار (`GERAM18`)، گرم ۲۴ عیار (`GERAM24`)، مثقال (`MESGHAL`)، آبشده نقدی (`GOLD_MELTED`)، مظنه ۷۵۰ (`TGJU_GOLD18`)، طلای دست دوم (`GOLD_740K`)، آبشده خرد (`GOLD_MINI`)، انس جهانی طلا و نقره، نقره ۹۹۹ و ۹۲۵، پلاتین، پالادیوم، PAXG و XAUT.
+   - **سکه‌ها و حباب (`coin`):** سکه امامی (`SEKEE`)، بهار آزادی (`SEKEB`)، نیم (`NIM`)، ربع (`ROB`)، گرمی (`GERAMI`)، نرخ‌های تک‌فروشی (`RETAIL_*`) و حباب سکه‌ها (`*_BLUBBER`).
+   - **محافظت در برابر SSRF و جایگزینی خودکار نودها:** درخواست‌ها تنها به نودهای رسمی `call1` تا `call5.tgju.org` و `www.tgju.org` محدود شده‌اند و در صورت خطا یا تایم‌اوت یک نود، سیستم به صورت خودکار نود بعدی را امتحان می‌کند.
+
+3. **تقویت امنیت:**
+   - هش کردن رمز عبور با `scrypt` و کلیدهای API (`csk_...`) با SHA-256 و مقایسه مقاوم در برابر حملات زمانی (`timingSafeEqual`).
+   - محدودسازی تلاش‌های ناموفق ورود (`POST /api/auth/login`) با قفل موقت ۱۵ دقیقه‌ای پس از ۵ خطا (کد ۴۲۹).
+   - محدودیت نرخ درخواست برای هر کلید API (`RATE_LIMIT_PER_MINUTE`، پیش‌فرض ۱۲۰ درخواست در دقیقه).
+   - تنظیم خودکار فلگ `Secure` برای کوکی در بستر HTTPS و حذف پیام افشاکننده رمز پیش‌فرض از خطاهای ۴۰۱.
+
+4. **داشبورد دوزبانه با کلید تغییر بین رابط جدید و کلاسیک:**
+   - رابط پیش‌فرض ترمینال مالی با کنتراست استاندارد WCAG AA در حالت تیره و روشن، با تغییر لحظه‌ای زبان **فارسی (RTL) / انگلیسی (LTR)**.
+   - کلید سوییچ **رابط کلاسیک / رابط ترمینال** در هدر برای بازگشت به ظاهر بنفش کلاسیک در هر زمان.
+   - مبدل سریع نرخ‌ها، آزمایشگر زنده API با امکان وارد کردن کلید دستی، کنسول لاگ زنده (SSE)، نشانگر نوع موتور ذخیره‌سازی و دکمه دانلود/بازیابی فایل پشتیبان.
 
 ---
 
-## 🛠 آموزش گام‌به‌گام راه‌اندازی و اجرای سرور
+## راه‌اندازی سریع
 
-### روش ۱: اجرای مستقیم با Node.js
-
-#### ۱. پیش‌نیازها
-- نصب **Node.js** نسخه 18 یا بالاتر. برای بررسی نسخه نصب‌شده:
-  ```bash
-  node -v
-  npm -v
-  ```
-
-#### ۲. نصب وابستگی‌ها
-در پوشه پروژه دستور زیر را وارد کنید:
+### اگر نسخه قدیمی ۱.۰ را روی سرور در حال اجرا دارید
+ابتدا ابزار جمع‌آوری نسخه ۱.۰ را اجرا کنید تا پیش از توقف سرویس قدیمی (Node / PM2 / systemd / Docker)، از فایل‌های کلید و تنظیمات بکاپ گرفته شود و به صورت خودکار به نسخه ۲.۰ منتقل شوند:
 ```bash
-npm install
+./scripts/decommission-v1.sh
 ```
+راهنمای گام‌به‌گام کامل جمع‌آوری نسخه قدیمی در [docs/DEPLOYMENT_FA.md](docs/DEPLOYMENT_FA.md) قرار دارد.
 
-#### ۳. اجرای سرور
+### ۱. اجرای مستقیم با Bun
 ```bash
-# اجرای استاندارد
-npm start
+bun install
+cp .env.example .env
+bun start
+```
+داشبورد روی `http://localhost:1718` در دسترس خواهد بود.
 
-# یا اجرای مستقیم فایل
-node server.js
+### ۲. اجرا با Docker Compose (پیشنهادی برای سرورها)
+```bash
+./scripts/docker-deploy.sh up
+```
+تمامی کلیدها، نشست‌ها و تنظیمات در پوشه `./data/chand-shod.db` ذخیره می‌شوند و با ری‌استارت یا آپدیت کانتینر از بین نمی‌روند.
 
-# یا حالت توسعه با ریلود خودکار هنگام تغییر فایل‌ها
-npm run dev
+### ۳. استقرار روی پلن رایگان Vercel
+```bash
+./scripts/vercel-deploy.sh
 ```
 
-پس از اجرا، پیام زیر در ترمینال نمایش داده می‌شود:
-```text
-[INFO] TGJU Scraper API & WebUI running at http://localhost:1718
-[INFO] Starting background scraper loop (interval: 60s)
-[INFO] Fetching rates from TGJU: https://call4.tgju.org/ajax.json
-[SUCCESS] Fetch succeeded (660ms, 71 items)
+### ۴. ساخت فایل اجرایی مستقل (ویندوز، لینوکس، مک)
+```bash
+# ساخت فایل اجرایی ویندوز (.exe) بدون نیاز به نصب Bun یا Node در سیستم مقصد
+bun run build:exe
+
+# ساخت فایل اجرایی برای تمام سیستم‌عامل‌ها
+bun run build:binaries
 ```
 
-اکنون می‌توانید آدرس زیر را در مرورگر باز کنید:
-```text
-http://localhost:1718
-```
+برای آموزش کامل استقرار با `systemd`، `PM2`، ریورس‌پراکسی (Caddy/Nginx) و Vercel به [docs/DEPLOYMENT_FA.md](docs/DEPLOYMENT_FA.md) مراجعه کنید.
 
 ---
 
-### روش ۲: تغییر پورت پیش‌فرض (Port Configuration)
-به طور پیش‌فرض سرور روی پورت `1718` اجرا می‌شود. برای تغییر آن:
+## ابزار خط فرمان مدیریت (`bun run cli`)
 
-- **در لینوکس / مک (Linux/macOS):**
-  ```bash
-  PORT=8080 npm start
-  ```
-
-- **در ویندوز PowerShell:**
-  ```powershell
-  $env:PORT="8080"; npm start
-  ```
-
-- **در ویندوز CMD:**
-  ```cmd
-  set PORT=8080 && npm start
-  ```
-
----
-
-### روش ۳: اجرای مداوم در پس‌زمینه با PM2 (پیشنهادی برای سرور و لینوکس)
-برای اینکه سرور به صورت ۲۴ ساعته در پس‌زمینه اجرا شود و در صورت ری‌استارت سیستم یا بروز خطا خودکار راه‌اندازی مجدد گردد، از ابزار **PM2** استفاده کنید:
+برای مدیریت کلیدها، تغییر رمز یا گرفتن پشتیبان مستقیم از ترمینال (یا داخل داکر با `./scripts/docker-deploy.sh cli ...`):
 
 ```bash
-# ۱. نصب PM2 به صورت سراسری
-npm install -g pm2
-
-# ۲. اجرای پروژه تحت مدیریت PM2
-pm2 start server.js --name "tgju-scraper"
-
-# ۳. مشاهده وضعیت سرویس
-pm2 status
-
-# ۴. مشاهده لاگ‌های زنده
-pm2 logs tgju-scraper
-
-# ۵. ذخیره سرویس برای اجرا پس از ریبوت سرور
-pm2 save
-pm2 startup
+bun run cli doctor                         # بررسی وضعیت ذخیره‌سازی و سلامت سیستم
+bun run cli keys list                      # مشاهده فهرست کلیدهای API
+bun run cli keys create "Telegram Bot"     # ساخت و ذخیره دائمی کلید جدید
+bun run cli keys revoke <key_id>           # غیرفعال‌سازی کلید
+bun run cli keys delete <key_id>           # حذف دائم کلید
+bun run cli password set "new-strong-pwd"  # تنظیم یا بازیابی رمز مدیر
+bun run cli backup export ./backup.json    # خروجی فایل پشتیبان کلیدها و تنظیمات
+bun run cli backup import ./backup.json    # بازیابی کلیدها بدون نیاز به تغییر در ربات‌ها
+bun run cli scrape                         # اجرای فوری استخراج از TGJU
 ```
 
 ---
 
-### روش ۴: اجرا با Docker
+## مستندات وب‌سرویس (REST API)
 
-می‌توانید به راحتی یک `Dockerfile` ایجاد کرده و پروژه را در کانتینر ایزوله اجرا کنید:
-
-```dockerfile
-FROM node:20-alpine
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci --only=production
-COPY . .
-EXPOSE 1718
-CMD ["node", "server.js"]
-```
-
-ساخت و اجرای کانتینر:
-```bash
-docker build -t chandshod .
-docker run -d -p 1718:1718 --name chandshod-app -v $(pwd)/data:/app/data chandshod
-```
-
----
-
-### روش ۵: ساخت فایل اجرایی مستقل ویندوز (Standalone .exe)
-
-شما می‌توانید کل پروژه را به یک فایل اجرایی مستقل `.exe` بدون نیاز به نصب بودن Node.js یا npm در سیستم مقصد تبدیل کنید:
-
-#### ۱. کامپایل و خروجی گرفتن:
-دستور ساخت فایل اجرایی مستقل ویندوز (هدف‌گذاری روی باینری آماده `node18-win-x64` جهت جلوگیری از خطای کامپایل سورس در ویندوز):
-```bash
-npm run build:exe
-```
-یا اجرای مستقیم:
-```bash
-npx @yao-pkg/pkg . --targets node18-win-x64 --output dist/chand-shod.exe
-```
-
-#### ۲. اجرا و نگهداری داده‌ها:
-- فایل خروجی در مسیر `dist/chand-shod.exe` شامل تمام موتور Node.js، سرور Express و رابط کاربری WebUI به صورت تعبیه‌شده است.
-- با دوبار کلیک روی `chand-shod.exe`، سرور در پورت `1718` اجرا شده و پوشه `data/` برای ذخیره دائمی کلیدهای API و تنظیمات به صورت خودکار در کنار فایل `.exe` ایجاد می‌گردد.
-- دسترسی به داشبورد:
-  ```text
-  http://localhost:1718
-  ```
-
----
-
-## 🔒 امنیت و احراز هویت (Security & API Keys)
-
-این سیستم مجهز به لایه امنیتی داخلی بر پایه کتابخانه بومی `node:crypto` بدون نیاز به پکیج‌های خارجی است:
-
-### ۱. حفاظت از داشبورد با رمز عبور (WebUI Password)
-- **رمز عبور پیش‌فرض:** `admin`
-- در اولین ورود، صفحه لاگین به کاربر نمایش داده می‌شود.
-- در صورت فعال بودن رمز پیش‌فرض (`admin`)، یک برچسب هشدار زرد رنگ در هدر نمایش داده می‌شود.
-- **تغییر رمز عبور:** از تب **API Keys & Security** در داشبورد یا فراخوانی متد `POST /api/auth/change-password` می‌توانید رمز عبور را تغییر دهید.
-- رمزهای عبور با الگوریتم امنیتی `scrypt` با سالت ۱۶ بایتی تصادفی هش شده و به صورت ضد حملات زمانی (`timingSafeEqual`) اعتبارسنجی می‌شوند.
-
-### ۲. الزام کلید API برای استفاده از `/api/rates`
-تمام کلاینت‌های خارجی (ربات‌های تلگرام، اپلیکیشن‌های موبایل، مایکروسرویس‌ها و اسکریپت‌ها) برای فراخوانی اندپوینت `/api/rates` موظف به ارائه کلید معتبر (`csk_...`) هستند.
-
-کلید API را به یکی از روش‌های زیر می‌توانید ارسال کنید:
-1. **هدر اختصاصی (پیشنهادی):** `X-API-Key: csk_...`
-2. **هدر احراز هویت استاندار:** `Authorization: Bearer csk_...`
-3. **پارامتر کوئری:** `?api_key=csk_...`
-
-> 💡 **ورود خودکار مرورگر:** در صورتی که در داشبورد وارد (Login) شده باشید، درخواست‌های مرورگر از طریق کوکی امن `chandshod_session` شناسایی شده و نیازی به وارد کردن دستی کلید در تست‌ها ندارید.
-
-### ۳. مدیریت کلیدهای API
-در تب **API Keys & Security**:
-- **صدور کلید جدید:** نام یا برچسب سرویس (مثلاً `Telegram Rates Bot`) را وارد کرده و دکمه **Issue New Key** را بزنید.
-- **نمایش یک‌باره کلید:** کلید اصلی به صورت کامل یک بار نمایش داده می‌شود. در دیتابیس صرفاً هش SHA-256 آن ذخیره می‌گردد.
-- **غیرفعال‌سازی (Revoke):** بدون حذف تاریخچه و شمارنده درخواست‌ها، دسترسی کلید مسدود می‌شود.
-- **حذف دائم (Delete):** کلید به صورت دائمی از سامانه حذف می‌گردد.
-
----
-
-## 📡 مستندات وب‌سرویس (REST API)
+مسیرهای `/api/rates`، `/api/rates/:symbol` و `/api/convert` یکی از روش‌های زیر را برای احراز هویت می‌پذیرند:
+1. هدر `X-API-Key: csk_...` (پیشنهادی)
+2. هدر `Authorization: Bearer csk_...`
+3. پارامتر کوئری `?api_key=csk_...`
+4. کوکی نشست فعال داشبورد (`chandshod_session`)
 
 ### ۱. دریافت نرخ‌ها (`GET /api/rates`)
+کاملاً سازگار با کلاینت‌های نسخه ۱.۰.
 
-این اندپوینت نرخ‌های استخراج شده را بازمی‌گرداند. نیازمند کلید API یا نشست فعال داشبورد است. به صورت پیش‌فرض تنها آیتم‌هایی که در تنظیمات فعال شده‌اند بازگردانده می‌شوند.
-
-```http
-GET /api/rates
-X-API-Key: csk_your_api_key_here
-```
-
-#### پارامترهای اختیاری Query:
 | پارامتر | نوع | پیش‌فرض | توضیحات |
 | :--- | :--- | :--- | :--- |
-| `api_key` | string | - | کلید API (جایگزین هدر X-API-Key). |
-| `all` | boolean | `false` | در صورت `true`، تمام ۷۱ آیتم حتی اگر در پنل غیرفعال باشند برگردانده می‌شوند. |
-| `category` | string | - | فیلتر بر اساس دسته‌بندی: `fiat`، `crypto`، `gold`. |
-| `symbols` | string | - | لیست کدهای جدا شده با ویرگول (مثال: `USD,BTC,GERAM18`). |
-| `format` | string | `full` | اگر `simple` باشد، تنها یک شیء ساده از `SYMBOL: price` برمی‌گردد. |
+| `all` | boolean | `false` | بازگرداندن تمام ۷۳ دارایی بدون توجه به سوییچ‌های فعال/غیرفعال |
+| `category` | string | - | فیلتر دسته‌بندی با ویرگول: `fiat`، `crypto`، `gold`، `coin` |
+| `symbols` | string | - | فهرست نمادها با ویرگول (مثال: `USD,EUR,BTC,GERAM18`) |
+| `format` | string | `full` | `full` (اطلاعات کامل) یا `simple` (نگاشت عددی ساده `{ SYMBOL: price }`) |
+| `api_key` | string | - | ارسال کلید API در آدرس |
 
-#### نمونه پاسخ کامل (`format=full`):
+نمونه پاسخ کامل (`format=full`):
 ```json
 {
   "success": true,
-  "timestamp": "2026-10-25T02:24:41.000Z",
-  "tehranTime": "02:24:41",
   "stale": false,
-  "summary": "02:24:41  USD 268,500 · EUR 300,650 · USDT 266,496 · BTC 21,434,024,200 · GERAM18 26,063,300 · SEKEE 264,460,000",
-  "count": 32,
+  "unit": "toman",
+  "updated_at_utc": "2026-12-29T00:15:00.000Z",
+  "updated_at_tehran": "03:45:00",
+  "count": 2,
   "rates": {
     "USD": {
       "code": "USD",
-      "key": "price_dollar_rl",
       "name": "دلار آمریکا",
-      "nameEn": "US Dollar",
+      "name_en": "US Dollar",
       "category": "fiat",
-      "toman": 268500,
-      "rial": 2685000,
-      "high": 269000,
-      "low": 267800,
-      "change": 500,
-      "changePercent": 0.19,
-      "updatedAt": "18:42",
-      "status": "high",
+      "subgroup": null,
       "unit": "toman",
-      "stale": false
+      "toman": 82500,
+      "rial": 825000,
+      "usd": null,
+      "change": 500,
+      "change_percent": 0.61,
+      "direction": "high",
+      "high": 82900,
+      "low": 81900,
+      "market_time": "2026-12-29 03:44:00",
+      "market_time_fa": "۰۳:۴۴",
+      "market_time_en": "03:44"
     },
     "BTC": {
       "code": "BTC",
-      "key": "crypto-bitcoin-irr",
       "name": "بیت‌کوین",
-      "nameEn": "Bitcoin",
+      "name_en": "Bitcoin",
       "category": "crypto",
-      "toman": 21434024200,
-      "rial": 214340242000,
-      "usd": 79828.7,
-      "high": 21500000000,
-      "low": 21200000000,
-      "change": 120000000,
-      "changePercent": 0.56,
-      "updatedAt": "02:24",
-      "status": "high",
+      "subgroup": null,
       "unit": "toman",
-      "stale": false
+      "toman": 7837500000,
+      "rial": 78375000000,
+      "usd": 95000,
+      "change": 45000000,
+      "change_percent": 0.58,
+      "direction": "high",
+      "high": 7900000000,
+      "low": 7750000000,
+      "market_time": "2026-12-29 03:44:00",
+      "market_time_fa": "۰۳:۴۴",
+      "market_time_en": "03:44"
     }
   }
 }
 ```
 
-#### نمونه پاسخ ساده (`format=simple`):
-```http
-GET /api/rates?symbols=USD,EUR,USDT,BTC,GERAM18&format=simple
-```
-```json
-{
-  "success": true,
-  "tehranTime": "02:24:41",
-  "stale": false,
-  "rates": {
-    "USD": 268500,
-    "EUR": 300650,
-    "USDT": 266496,
-    "BTC": 21434024200,
-    "GERAM18": 26063300
-  }
-}
-```
+### ۲. دریافت تک‌نماد (`GET /api/rates/:symbol`)
+دریافت جزئیات یک دارایی خاص، مانند `GET /api/rates/GERAM18` یا `GET /api/rates/SEKEE`.
+
+### ۳. مبدل نرخ‌ها (`GET /api/convert?from=USD&to=TOMAN&amount=100`)
+تبدیل مستقیم بین `TOMAN` (`IRT`)، `RIAL` (`IRR`)، `USD` و هر یک از ۷۳ دارایی مالی.
+
+### ۴. سلامت سرویس (`GET /api/health`)
+مسیر عمومی بدون نیاز به کلید جهت بررسی وضعیت در Docker `HEALTHCHECK` و سرویس‌های مانیتورینگ.
+
+### ۵. مستندات ماشینی (`GET /api/openapi.json`)
+خروجی استاندارد OpenAPI 3.1 تمام مسیرهای سرویس.
 
 ---
 
-### ۲. فهرست کامل آیتم‌ها و وضعیت ارسال (`GET /api/items`)
-تمام آیتم‌های قابل استخراج را همراه با نام فارسی/انگلیسی، دسته‌بندی و وضعیت فعال/غیرفعال بودن برمی‌گرداند.
-```http
-GET /api/items
+## نمونه کدهای اتصال
+
+### cURL
+```bash
+curl -s -H "X-API-Key: csk_your_api_key" \
+  "http://localhost:1718/api/rates?symbols=USD,USDT,BTC,GERAM18&format=simple"
 ```
 
----
-
-### ۳. تغییر تنظیمات و فعال/غیرفعال‌سازی آیتم‌ها (`POST /api/config`)
-انتخاب‌های کاربر را در فایل `data/config.json` ذخیره می‌کند.
-
-#### فعال/غیرفعال کردن یک آیتم خاص:
-```json
-POST /api/config
-Content-Type: application/json
-
-{
-  "itemCode": "GERAM24",
-  "enabled": false
-}
-```
-
-#### فعال/غیرفعال کردن دسته‌ای یا تغییر بازه زمانی:
-```json
-POST /api/config
-Content-Type: application/json
-
-{
-  "scrapeIntervalSeconds": 30,
-  "autoScrape": true,
-  "enabledItems": {
-    "USD": true,
-    "BTC": true,
-    "GERAM18": true,
-    "GERAM24": false
-  }
-}
-```
-
----
-
-### ۴. استخراج فوری دستی (`POST /api/scrape`)
-درخواست یک واکشی آنی از TGJU خارج از زمان‌بندی خودکار:
-```http
-POST /api/scrape
-```
-
----
-
-### ۵. بررسی وضعیت و سلامت سرور (`GET /api/status`)
-```http
-GET /api/status
-```
-
----
-
-### ۶. کنسول لاگ‌ها و جریان رویدادها (`GET /api/logs/stream`)
-اتصال از نوع **Server-Sent Events (SSE)** برای دریافت زنده لاگ‌ها و بروزرسانی لحظه‌ای نرخ‌ها در کلاینت‌های وب یا اسکریپت‌های نظارتی.
-```http
-GET /api/logs/stream
-```
-
----
-
-## 💻 نمونه کدهای اتصال به وب‌سرویس
-
-### نمونه Python:
+### Python
 ```python
 import requests
 
-API_KEY = "csk_your_api_key_here"
-headers = {"X-API-Key": API_KEY}
-
-url = "http://localhost:1718/api/rates?symbols=USD,USDT,BTC,GERAM18&format=simple"
-response = requests.get(url, headers=headers)
-data = response.json()
-
-if data.get("success"):
-    rates = data.get("rates", {})
-    print(f"دلار: {rates.get('USD'):,} تومان")
-    print(f"تتر: {rates.get('USDT'):,} تومان")
-    print(f"بیت‌کوین: {rates.get('BTC'):,} تومان")
-    print(f"گرم ۱۸ عیار: {rates.get('GERAM18'):,} تومان")
+headers = {"X-API-Key": "csk_your_api_key"}
+res = requests.get(
+    "http://localhost:1718/api/convert",
+    params={"from": "USD", "to": "TOMAN", "amount": 100},
+    headers=headers,
+    timeout=10,
+)
+print(res.json())
 ```
 
-### نمونه Node.js / JavaScript:
-```javascript
-const API_KEY = 'csk_your_api_key_here';
-
-const res = await fetch('http://localhost:1718/api/rates?category=crypto', {
-  headers: {
-    'X-API-Key': API_KEY,
-  },
+### Bun / JavaScript
+```ts
+const res = await fetch('http://localhost:1718/api/rates?category=coin', {
+  headers: { 'X-API-Key': 'csk_your_api_key' },
 });
-const data = await res.json();
-
-for (const [code, item] of Object.entries(data.rates)) {
-  console.log(`${item.name} (${code}): ${item.toman?.toLocaleString()} تومان | ${item.usd ? '$' + item.usd : ''}`);
-}
-```
-
-### نمونه cURL:
-```bash
-# ارسال از طریق هدر
-curl -s -H "X-API-Key: csk_your_api_key_here" \
-  "http://localhost:1718/api/rates?symbols=USD,EUR,BTC,GERAM18" | jq .
-
-# ارسال از طریق Query Parameter
-curl -s "http://localhost:1718/api/rates?api_key=csk_your_api_key_here&format=simple" | jq .
+console.log(await res.json());
 ```
 
 ---
 
-## 🛡 سازندگان و مجوز
-- **توسعه‌دهنده:** Genie ([@actually-genius](https://github.com/actually-genius))
+## اجرای تست‌ها
+```bash
+bun test
+bun run typecheck
+```
+
+## سازندگان و مجوز
+- **توسعه‌دهندگان:** Genie ([@actually-genius](https://github.com/actually-genius)) و [@itsarian](https://github.com/itsarian)
 - **تشکر ویژه از:** V0R3X ([@V0R3X](https://t.me/V0R3X))
 
 منتشر شده تحت مجوز MIT.
