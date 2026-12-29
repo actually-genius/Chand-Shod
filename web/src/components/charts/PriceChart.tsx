@@ -18,7 +18,6 @@ interface PriceChartProps {
   symbol: string;
   range: HistoryRange;
   mode: 'area' | 'candles';
-  scale: 'linear' | 'log';
   displayUnit: DisplayUnit;
   series: HistorySeries | null;
   loading: boolean;
@@ -83,7 +82,6 @@ export function PriceChart({
   symbol,
   range,
   mode,
-  scale,
   displayUnit,
   series,
   loading,
@@ -157,12 +155,8 @@ export function PriceChart({
       if (hi > maxV) maxV = hi;
     }
 
-    const useLog = scale === 'log' && minV > 0;
-    const toDomain = (v: number) => (useLog ? Math.log10(Math.max(v, 1e-9)) : v);
-    const fromDomain = (d: number) => (useLog ? Math.pow(10, d) : d);
-
-    let dMin = toDomain(minV);
-    let dMax = toDomain(maxV);
+    let dMin = minV;
+    let dMax = maxV;
     if (dMax - dMin < 1e-9) {
       const pad = Math.max(Math.abs(dMin) * 0.01, 1e-4);
       dMin -= pad;
@@ -174,7 +168,7 @@ export function PriceChart({
     }
 
     const toY = (v: number) => {
-      const ratio = (toDomain(v) - dMin) / (dMax - dMin);
+      const ratio = (v - dMin) / (dMax - dMin);
       return padTop + plotH - ratio * plotH;
     };
 
@@ -196,8 +190,7 @@ export function PriceChart({
     const yTickCount = 4;
     const yTicks = Array.from({ length: yTickCount }, (_, idx) => {
       const ratio = idx / (yTickCount - 1);
-      const dVal = dMin + ratio * (dMax - dMin);
-      const val = fromDomain(dVal);
+      const val = dMin + ratio * (dMax - dMin);
       return {
         value: val,
         y: padTop + plotH - ratio * plotH,
@@ -231,7 +224,7 @@ export function PriceChart({
       candleWidth,
       bottomY,
     };
-  }, [points, effectiveMode, scale, plotW, plotH, padLeft, padTop, size.width, range, lang]);
+  }, [points, effectiveMode, plotW, plotH, padLeft, padTop, size.width, range, lang]);
 
   const emitScrub = useCallback(
     (idx: number | null) => {

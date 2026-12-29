@@ -41,7 +41,6 @@ export function MarketStagePage() {
   const [selectedCode, setSelectedCode] = useState<string>(initialSymbol);
   const [range, setRange] = useState<HistoryRange>('7D');
   const [chartMode, setChartMode] = useState<'area' | 'candles'>('area');
-  const [chartScaleMode, setChartScaleMode] = useState<'linear' | 'log'>('linear');
   const [chartSource, setChartSource] = useState<string>('auto');
   const [history, setHistory] = useState<HistorySeries | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -235,8 +234,8 @@ export function MarketStagePage() {
         {/* Hero Chart & Consensus Price Stage */}
         <div className="lg:col-span-7 min-w-0 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5">
           <div className="space-y-2.5 sm:space-y-3">
-            {/* Row 1: Asset Name + Share Action */}
-            <div className="flex items-start justify-between gap-2">
+            {/* Row 1: Asset Name + Unit Switcher + Share Action */}
+            <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2 mb-1">
                   <span className="font-mono-tabular text-xs font-bold px-2 py-0.5 rounded-md bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--accent)]">
@@ -253,88 +252,88 @@ export function MarketStagePage() {
                 </h1>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setShareOpen(true)}
-                aria-label={t(lang, 'shareCard')}
-                className="min-w-[44px] min-h-[44px] sm:px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] active:bg-[var(--bg-hover)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 transition-colors shrink-0"
-              >
-                <Share2 className="w-4 h-4 text-[var(--accent)]" aria-hidden="true" />
-                <span className="hidden sm:inline">{t(lang, 'shareCard')}</span>
-              </button>
+              <div className="flex items-center gap-2 shrink-0 ms-auto">
+                {activeRate?.unit !== 'usd' && (
+                  <div
+                    role="group"
+                    aria-label="Display currency unit"
+                    className="inline-flex p-0.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[11px] shrink-0"
+                  >
+                    {(['toman', 'rial', 'usd'] as DisplayUnit[]).map((u) => {
+                      const active = unit === u;
+                      const label =
+                        u === 'toman' ? t(lang, 'unitToman') : u === 'rial' ? t(lang, 'unitRial') : t(lang, 'unitUsd');
+                      return (
+                        <button
+                          key={u}
+                          type="button"
+                          onClick={() => {
+                            setUnit(u);
+                            playTactileTick(soundEnabled, 'tick');
+                          }}
+                          aria-pressed={active}
+                          className="min-h-[38px] px-2.5 rounded-lg font-semibold transition-colors"
+                          style={{
+                            backgroundColor: active ? 'var(--bg-elevated)' : 'transparent',
+                            color: active ? 'var(--accent)' : 'var(--text-secondary)',
+                          }}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setShareOpen(true)}
+                  aria-label={t(lang, 'shareCard')}
+                  className="min-w-[44px] min-h-[44px] sm:px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] active:bg-[var(--bg-hover)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 transition-colors shrink-0"
+                >
+                  <Share2 className="w-4 h-4 text-[var(--accent)]" aria-hidden="true" />
+                  <span className="hidden sm:inline">{t(lang, 'shareCard')}</span>
+                </button>
+              </div>
             </div>
 
-            {/* Row 2: Fluid Hero Consensus Price + Delta + Inline Unit Switcher */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5 min-w-0">
-                <div className="hero-price-fluid font-bold tracking-tight text-[var(--text-primary)] break-all">
-                  <SpringNumberTicker
-                    value={heroPriceValue}
-                    lang={lang}
-                    decimals={heroPriceDecimals}
-                  />{' '}
-                  <span className="text-sm sm:text-base font-normal text-[var(--text-secondary)]">
-                    {lang === 'fa' ? activeDisplay.suffixFa : activeDisplay.suffixEn}
-                  </span>
-                </div>
-
-                <span
-                  className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-mono-tabular font-semibold shrink-0"
-                  style={{
-                    backgroundColor:
-                      activeDelta.direction === 'down'
-                        ? 'var(--down-soft)'
-                        : activeDelta.direction === 'up'
-                          ? 'var(--up-soft)'
-                          : 'var(--bg-elevated)',
-                    color:
-                      activeDelta.direction === 'down'
-                        ? 'var(--down)'
-                        : activeDelta.direction === 'up'
-                          ? 'var(--up)'
-                          : 'var(--text-secondary)',
-                  }}
-                >
-                  {activeDelta.label}
+            {/* Row 2: Fluid Hero Consensus Price + Delta */}
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5 min-w-0">
+              <div className="hero-price-fluid font-bold tracking-tight text-[var(--text-primary)] break-all">
+                <SpringNumberTicker
+                  value={heroPriceValue}
+                  lang={lang}
+                  decimals={heroPriceDecimals}
+                />{' '}
+                <span className="text-sm sm:text-base font-normal text-[var(--text-secondary)]">
+                  {lang === 'fa' ? activeDisplay.suffixFa : activeDisplay.suffixEn}
                 </span>
-
-                {scrubPoint && (
-                  <span className="text-xs font-mono-tabular text-[var(--text-secondary)] shrink-0">
-                    {formatChartTimestamp(scrubPoint.time, range, lang, 'detail')}
-                  </span>
-                )}
               </div>
 
-              {activeRate?.unit !== 'usd' && (
-                <div
-                  role="group"
-                  aria-label="Display currency unit"
-                  className="inline-flex p-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[11px] shrink-0"
-                >
-                  {(['toman', 'rial', 'usd'] as DisplayUnit[]).map((u) => {
-                    const active = unit === u;
-                    const label =
-                      u === 'toman' ? t(lang, 'unitToman') : u === 'rial' ? t(lang, 'unitRial') : t(lang, 'unitUsd');
-                    return (
-                      <button
-                        key={u}
-                        type="button"
-                        onClick={() => {
-                          setUnit(u);
-                          playTactileTick(soundEnabled, 'tick');
-                        }}
-                        aria-pressed={active}
-                        className="min-h-[32px] px-2.5 rounded-md font-semibold transition-colors"
-                        style={{
-                          backgroundColor: active ? 'var(--bg-elevated)' : 'transparent',
-                          color: active ? 'var(--accent)' : 'var(--text-secondary)',
-                        }}
-                      >
-                        {label}
-                      </button>
-                    );
-                  })}
-                </div>
+              <span
+                className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-mono-tabular font-semibold shrink-0"
+                style={{
+                  backgroundColor:
+                    activeDelta.direction === 'down'
+                      ? 'var(--down-soft)'
+                      : activeDelta.direction === 'up'
+                        ? 'var(--up-soft)'
+                        : 'var(--bg-elevated)',
+                  color:
+                    activeDelta.direction === 'down'
+                      ? 'var(--down)'
+                      : activeDelta.direction === 'up'
+                        ? 'var(--up)'
+                        : 'var(--text-secondary)',
+                }}
+              >
+                {activeDelta.label}
+              </span>
+
+              {scrubPoint && (
+                <span className="text-xs font-mono-tabular text-[var(--text-secondary)] shrink-0">
+                  {formatChartTimestamp(scrubPoint.time, range, lang, 'detail')}
+                </span>
               )}
             </div>
 
@@ -473,37 +472,6 @@ export function MarketStagePage() {
                     </button>
                   </div>
                 )}
-
-                <div className="inline-flex p-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[11px]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setChartScaleMode('linear');
-                      playTactileTick(soundEnabled, 'tick');
-                    }}
-                    className="min-h-[30px] px-2 rounded-md font-medium"
-                    style={{
-                      backgroundColor: chartScaleMode === 'linear' ? 'var(--bg-elevated)' : 'transparent',
-                      color: chartScaleMode === 'linear' ? 'var(--accent)' : 'var(--text-secondary)',
-                    }}
-                  >
-                    {t(lang, 'chartLinear')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setChartScaleMode('log');
-                      playTactileTick(soundEnabled, 'tick');
-                    }}
-                    className="min-h-[30px] px-2 rounded-md font-medium"
-                    style={{
-                      backgroundColor: chartScaleMode === 'log' ? 'var(--bg-elevated)' : 'transparent',
-                      color: chartScaleMode === 'log' ? 'var(--accent)' : 'var(--text-secondary)',
-                    }}
-                  >
-                    {t(lang, 'chartLog')}
-                  </button>
-                </div>
               </div>
             </div>
           </div>
@@ -512,7 +480,6 @@ export function MarketStagePage() {
             symbol={activeSymbol}
             range={range}
             mode={chartMode}
-            scale={chartScaleMode}
             displayUnit={effectiveChartUnit}
             series={history}
             loading={historyLoading}
