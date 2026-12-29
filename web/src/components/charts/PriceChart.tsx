@@ -137,7 +137,7 @@ export function PriceChart({
   const effectiveMode = mode === 'candles' && hasOhlc ? 'candles' : 'area';
 
   const padLeft = 8;
-  const padRight = size.width < 460 ? 58 : 72;
+  const padRight = lang === 'fa' ? (size.width < 460 ? 78 : 88) : size.width < 460 ? 58 : 72;
   const padTop = 16;
   const padBottom = 26;
   const plotW = Math.max(60, size.width - padLeft - padRight);
@@ -154,6 +154,11 @@ export function PriceChart({
       if (lo < minV) minV = lo;
       if (hi > maxV) maxV = hi;
     }
+
+    const baselineValue =
+      effectiveMode === 'candles' ? (points[0].open ?? points[0].close) : points[0].close;
+    if (baselineValue < minV) minV = baselineValue;
+    if (baselineValue > maxV) maxV = baselineValue;
 
     let dMin = minV;
     let dMax = maxV;
@@ -180,8 +185,7 @@ export function PriceChart({
       point: p,
     }));
 
-    const baselineValue = points[0].open ?? points[0].close;
-    const baselineY = toY(baselineValue);
+    const baselineY = Math.min(padTop + plotH, Math.max(padTop, toY(baselineValue)));
 
     const linePath = buildMonotoneSmoothPath(coords);
     const bottomY = padTop + plotH;
@@ -406,7 +410,7 @@ export function PriceChart({
         width={size.width}
         height={size.height}
         viewBox={`0 0 ${size.width} ${size.height}`}
-        className="block w-full overflow-visible"
+        className="block w-full overflow-hidden"
         style={{ fontFamily: svgFontFamily }}
       >
         <defs>

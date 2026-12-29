@@ -113,7 +113,7 @@ export function HeaderBar() {
           <div className="hidden sm:flex items-center gap-2">
             <div
               role="group"
-              aria-label="Display currency unit"
+              aria-label={t(lang, 'ariaUnitGroup')}
               className="inline-flex items-center p-0.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
             >
               {UNITS.map((u) => {
@@ -185,7 +185,7 @@ export function HeaderBar() {
             <button
               type="button"
               onClick={toggleLang}
-              aria-label={lang === 'en' ? 'Switch to Persian' : 'Switch to English'}
+              aria-label={t(lang, 'switchLangAria')}
               className="min-w-[44px] min-h-[44px] px-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] active:bg-[var(--bg-hover)] text-xs font-semibold text-[var(--text-primary)]"
             >
               {lang === 'en' ? 'فا' : 'EN'}
@@ -250,7 +250,7 @@ export function HeaderBar() {
               <span className="block text-xs font-medium text-[var(--text-secondary)]">
                 {lang === 'fa' ? 'واحد نمایش قیمت‌ها' : 'Display currency unit'}
               </span>
-              <div className="grid grid-cols-3 gap-2" role="group" aria-label="Display currency unit">
+              <div className="grid grid-cols-3 gap-2" role="group" aria-label={t(lang, 'ariaUnitGroup')}>
                 {UNITS.map((u) => {
                   const active = unit === u;
                   const label =

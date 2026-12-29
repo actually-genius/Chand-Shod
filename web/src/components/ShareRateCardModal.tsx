@@ -32,84 +32,173 @@ export function ShareRateCardModal({ open, onClose, rate, updatedTehran }: Share
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const w = 1000;
-    const h = 540;
-    canvas.width = w;
-    canvas.height = h;
+    let cancelled = false;
 
-    // Warm obsidian Direction A canvas
-    ctx.fillStyle = '#0A0A0C';
-    ctx.fillRect(0, 0, w, h);
+    const drawCard = () => {
+      if (cancelled) return;
+      const w = 1000;
+      const h = 560;
+      const exportScale = 3; // 3000x1680 PNG export for crisp social sharing & HiDPI displays
+      const padX = 72;
+      const isFa = lang === 'fa';
+      const rightEdge = w - padX;
+      const leftEdge = padX;
+      const contentWidth = w - padX * 2;
 
-    // Outer architectural panel
-    ctx.fillStyle = '#121317';
-    ctx.strokeStyle = '#242731';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(36, 36, w - 72, h - 72, 24);
-    ctx.fill();
-    ctx.stroke();
+      canvas.width = w * exportScale;
+      canvas.height = h * exportScale;
+      ctx.setTransform(exportScale, 0, 0, exportScale, 0, 0);
 
-    // Header
-    ctx.fillStyle = '#EAB308';
-    ctx.font = 'bold 26px Outfit, Vazirmatn, system-ui, sans-serif';
-    ctx.fillText('Chand Shod?', 72, 92);
+      // Reset canvas direction explicitly so page RTL never flips left-aligned coords off-screen.
+      ctx.direction = isFa ? 'rtl' : 'ltr';
+      ctx.textBaseline = 'alphabetic';
 
-    ctx.fillStyle = '#9CA3AF';
-    ctx.font = '18px "JetBrains Mono", monospace';
-    ctx.fillText(updatedTehran ? `${updatedTehran} IRST` : 'Live median', 640, 90);
+      // Warm obsidian Direction A canvas
+      ctx.fillStyle = '#0A0A0C';
+      ctx.fillRect(0, 0, w, h);
 
-    // Asset title
-    ctx.fillStyle = '#F4F4F6';
-    ctx.font = 'bold 34px Outfit, Vazirmatn, system-ui, sans-serif';
-    ctx.fillText(`${rate.code} · ${rate.name_en}`, 72, 165);
+      // Outer architectural panel
+      ctx.fillStyle = '#121317';
+      ctx.strokeStyle = '#242731';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(36, 36, w - 72, h - 72, 24);
+      ctx.fill();
+      ctx.stroke();
 
-    // Main median price
-    const primaryVal = rate.toman !== null ? `${rate.toman.toLocaleString('en-US')} Toman` : `$${rate.usd ?? '--'}`;
-    ctx.fillStyle = '#EAB308';
-    ctx.font = 'bold 64px "JetBrains Mono", monospace';
-    ctx.fillText(primaryVal, 72, 248);
+      const bodyFont = isFa
+        ? 'Vazirmatn, Outfit, system-ui, sans-serif'
+        : 'Outfit, Vazirmatn, system-ui, sans-serif';
+      const numFont = isFa
+        ? 'Vazirmatn, "JetBrains Mono", sans-serif'
+        : '"JetBrains Mono", Vazirmatn, monospace';
 
-    // Delta & spread
-    const delta = formatDelta(rate.change_percent, 'en');
-    ctx.fillStyle = delta.direction === 'down' ? '#F87171' : '#34D399';
-    ctx.font = 'bold 22px "JetBrains Mono", monospace';
-    ctx.fillText(delta.label, 72, 294);
+      // Brand badge (original v1 pulse icon) + brand name
+      const badgeSize = 36;
+      const badgeX = isFa ? rightEdge - badgeSize : leftEdge;
+      const badgeY = 66;
+      ctx.fillStyle = '#EAB308';
+      ctx.beginPath();
+      ctx.roundRect(badgeX, badgeY, badgeSize, badgeSize, 9);
+      ctx.fill();
 
-    const srcCount = rate.consensus?.activeSourcesCount ?? rate.sources_count ?? 1;
-    const spreadText =
-      rate.consensus && rate.consensus.minToman && rate.consensus.maxToman
-        ? `Median of ${srcCount} sources · Range ${rate.consensus.minToman.toLocaleString('en-US')} to ${rate.consensus.maxToman.toLocaleString('en-US')} (${rate.consensus.spreadPercent}%)`
-        : `From ${srcCount} active source(s)`;
-    ctx.fillStyle = '#9CA3AF';
-    ctx.font = '18px Outfit, Vazirmatn, system-ui, sans-serif';
-    ctx.fillText(spreadText, 220, 293);
+      ctx.save();
+      ctx.translate(badgeX + 6, badgeY + 6);
+      ctx.scale(1, 1);
+      ctx.strokeStyle = '#0A0A0C';
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(22, 12);
+      ctx.lineTo(18, 12);
+      ctx.lineTo(15, 21);
+      ctx.lineTo(9, 3);
+      ctx.lineTo(6, 12);
+      ctx.lineTo(2, 12);
+      ctx.stroke();
+      ctx.restore();
 
-    // Top 4 individual source rows
-    const topQuotes = (rate.consensus?.quotes ?? []).filter((q) => !q.isOutlier).slice(0, 4);
-    ctx.strokeStyle = '#242731';
-    ctx.beginPath();
-    ctx.moveTo(72, 330);
-    ctx.lineTo(w - 72, 330);
-    ctx.stroke();
+      ctx.fillStyle = '#EAB308';
+      ctx.font = `bold 26px ${bodyFont}`;
+      ctx.textAlign = isFa ? 'right' : 'left';
+      ctx.fillText(isFa ? 'چند شد؟' : 'Chand Shod?', isFa ? badgeX - 14 : badgeX + badgeSize + 14, 93);
 
-    topQuotes.forEach((q, idx) => {
-      const y = 372 + idx * 32;
+      // Timestamp on the opposite side
       ctx.fillStyle = '#9CA3AF';
-      ctx.font = '18px Outfit, Vazirmatn, system-ui, sans-serif';
-      ctx.fillText(q.sourceName, 72, y);
+      ctx.font = `18px ${numFont}`;
+      ctx.direction = 'ltr';
+      ctx.textAlign = isFa ? 'left' : 'right';
+      const stampText = updatedTehran
+        ? `${updatedTehran} ${isFa ? 'تهران' : 'IRST'}`
+        : isFa
+          ? 'میانه زنده'
+          : 'Live median';
+      ctx.fillText(stampText, isFa ? leftEdge : rightEdge, 91);
 
+      // Asset title
+      ctx.direction = isFa ? 'rtl' : 'ltr';
+      ctx.textAlign = isFa ? 'right' : 'left';
       ctx.fillStyle = '#F4F4F6';
-      ctx.font = 'bold 18px "JetBrains Mono", monospace';
-      const qVal = q.toman !== null ? `${q.toman.toLocaleString('en-US')} Toman` : `$${q.usd ?? '--'}`;
-      ctx.fillText(qVal, 620, y);
-    });
-  }, [open, rate, updatedTehran]);
+      ctx.font = `bold 34px ${bodyFont}`;
+      const assetTitle = isFa ? `${rate.name} (${rate.code})` : `${rate.code} · ${rate.name_en}`;
+      ctx.fillText(assetTitle, isFa ? rightEdge : leftEdge, 168, contentWidth);
+
+      // Main median price
+      const primaryVal =
+        rate.toman !== null
+          ? `${formatNumber(rate.toman, lang)} ${isFa ? 'تومان' : 'Toman'}`
+          : `$${formatNumber(rate.usd, lang, 2)}`;
+      ctx.fillStyle = '#EAB308';
+      ctx.font = `bold 58px ${numFont}`;
+      ctx.fillText(primaryVal, isFa ? rightEdge : leftEdge, 248, contentWidth);
+
+      // Delta + measured gap before spread text (prevents collision for wide numbers/percentages)
+      const delta = formatDelta(rate.change_percent, lang);
+      ctx.fillStyle = delta.direction === 'down' ? '#F87171' : '#34D399';
+      ctx.font = `bold 22px ${numFont}`;
+      const deltaWidth = ctx.measureText(delta.label).width;
+      const startX = isFa ? rightEdge : leftEdge;
+      ctx.fillText(delta.label, startX, 298);
+
+      const srcCount = rate.consensus?.activeSourcesCount ?? rate.sources_count ?? 1;
+      const spreadText =
+        rate.consensus && rate.consensus.minToman && rate.consensus.maxToman
+          ? isFa
+            ? `میانه ${formatNumber(srcCount, 'fa')} منبع · بازه ${formatNumber(rate.consensus.minToman, 'fa')} تا ${formatNumber(rate.consensus.maxToman, 'fa')} (\u2066${rate.consensus.spreadPercent.toLocaleString('fa-IR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}٪\u2069)`
+            : `Median of ${srcCount} ${srcCount === 1 ? 'source' : 'sources'} · Range ${rate.consensus.minToman.toLocaleString('en-US')} to ${rate.consensus.maxToman.toLocaleString('en-US')} (${rate.consensus.spreadPercent.toFixed(2)}%)`
+          : isFa
+            ? `از ${formatNumber(srcCount, 'fa')} منبع فعال`
+            : `From ${srcCount} active ${srcCount === 1 ? 'source' : 'sources'}`;
+      ctx.fillStyle = '#9CA3AF';
+      ctx.font = `18px ${bodyFont}`;
+      const spreadX = isFa ? rightEdge - deltaWidth - 22 : leftEdge + deltaWidth + 22;
+      const spreadMaxW = Math.max(120, contentWidth - deltaWidth - 22);
+      ctx.fillText(spreadText, spreadX, 297, spreadMaxW);
+
+      // Divider line
+      ctx.strokeStyle = '#242731';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(leftEdge, 336);
+      ctx.lineTo(rightEdge, 336);
+      ctx.stroke();
+
+      // Top 4 non-outlier source rows
+      const topQuotes = (rate.consensus?.quotes ?? []).filter((q) => !q.isOutlier).slice(0, 4);
+      topQuotes.forEach((q, idx) => {
+        const y = 382 + idx * 36;
+        ctx.direction = isFa ? 'rtl' : 'ltr';
+        ctx.textAlign = isFa ? 'right' : 'left';
+        ctx.fillStyle = '#9CA3AF';
+        ctx.font = `19px ${bodyFont}`;
+        ctx.fillText(isFa ? q.sourceNameFa : q.sourceName, isFa ? rightEdge : leftEdge, y, contentWidth * 0.55);
+
+        ctx.direction = isFa ? 'rtl' : 'ltr';
+        ctx.textAlign = isFa ? 'left' : 'right';
+        ctx.fillStyle = '#F4F4F6';
+        ctx.font = `bold 19px ${numFont}`;
+        const qVal =
+          q.toman !== null
+            ? `${formatNumber(q.toman, lang)} ${isFa ? 'تومان' : 'Toman'}`
+            : `$${formatNumber(q.usd, lang, 2)}`;
+        ctx.fillText(qVal, isFa ? leftEdge : rightEdge, y, contentWidth * 0.45);
+      });
+    };
+
+    drawCard();
+    void document.fonts?.ready.then(drawCard);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, rate, updatedTehran, lang]);
 
   if (!open || !rate) return null;
 
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  const embedSnippet = `<iframe src="${origin}/embed?symbols=${rate.code},USD,USDT,GERAM18,SEKEE&theme=dark&lang=${lang}" width="100%" height="78" style="border:0;border-radius:12px;overflow:hidden;" loading="lazy"></iframe>`;
+  const embedSymbols = Array.from(new Set([rate.code, 'USD', 'USDT', 'GERAM18', 'SEKEE'])).join(',');
+  const embedSnippet = `<iframe src="${origin}/embed?symbols=${embedSymbols}&theme=dark&lang=${lang}" width="100%" height="78" style="border:0;border-radius:12px;overflow:hidden;" loading="lazy"></iframe>`;
 
   const handleDownload = () => {
     const canvas = canvasRef.current;
@@ -138,7 +227,7 @@ export function ShareRateCardModal({ open, onClose, rate, updatedTehran }: Share
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-2xl rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 space-y-4 shadow-2xl">
+      <div className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-4 shadow-2xl">
         <div className="flex items-center justify-between gap-3">
           <h2 id="share-modal-title" className="text-base font-bold text-[var(--text-primary)]">
             {t(lang, 'shareModalTitle')} ({rate.code})
@@ -156,8 +245,9 @@ export function ShareRateCardModal({ open, onClose, rate, updatedTehran }: Share
         <div className="rounded-xl overflow-hidden border border-[var(--border-subtle)] bg-[#0A0A0C]">
           <canvas
             ref={canvasRef}
-            width={1000}
-            height={540}
+            width={3000}
+            height={1680}
+            dir="ltr"
             className="w-full h-auto block"
             aria-label={`Rate card preview for ${rate.code}: ${formatNumber(rate.toman, lang)}`}
           />
@@ -170,10 +260,10 @@ export function ShareRateCardModal({ open, onClose, rate, updatedTehran }: Share
           <textarea
             id="embed-code-box"
             readOnly
-            rows={2}
+            rows={3}
             value={embedSnippet}
             dir="ltr"
-            className="w-full p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs font-mono-tabular text-[var(--text-primary)] resize-none"
+            className="w-full p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs leading-relaxed font-mono-tabular text-[var(--text-primary)] resize-none"
           />
         </div>
 

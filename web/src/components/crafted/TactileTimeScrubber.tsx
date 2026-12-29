@@ -43,7 +43,7 @@ export function TactileTimeScrubber({ value, onChange }: TactileTimeScrubberProp
     <div
       ref={trackRef}
       role="tablist"
-      aria-label="Chart time range"
+      aria-label={t(lang, 'ariaChartRange')}
       onPointerDown={(e) => {
         draggingRef.current = true;
         pickByPointer(e.clientX);

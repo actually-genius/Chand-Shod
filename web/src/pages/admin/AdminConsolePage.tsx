@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '@/context/AppContext';
-import { formatNumber, formatShortTime } from '@/lib/format';
+import { formatLatency, formatNumber, formatShortTime } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import type { AdminConfig, CatalogItemWithState, LogEntry, ProviderStatus, PublicApiKey } from '@/types/market';
 
@@ -197,7 +197,7 @@ export function AdminConsolePage() {
       const res = await fetch('/api/scrape', { method: 'POST' });
       const data = (await res.json()) as { success?: boolean; count?: number; error?: string };
       if (!res.ok || !data.success) throw new Error(data.error || 'Refresh failed');
-      flash('ok', `Refreshed ${data.count ?? 0} consensus assets across active sources.`);
+      flash('ok', t(lang, 'adminMsgRefreshed', { count: formatNumber(data.count ?? 0, lang) }));
       await loadAdminData();
     } catch (err) {
       flash('err', (err as Error).message);
@@ -229,7 +229,7 @@ export function AdminConsolePage() {
       setNewKeyLimit('');
       setNewKeyExpires('');
       setNewKeyNote('');
-      flash('ok', `Issued API key "${data.key.name}". Copy the secret key now.`);
+      flash('ok', t(lang, 'adminMsgKeyIssued', { name: data.key.name }));
       await loadAdminData();
     } catch (err) {
       flash('err', (err as Error).message);
@@ -255,7 +255,7 @@ export function AdminConsolePage() {
       const data = (await res.json()) as { success?: boolean; error?: string };
       if (!res.ok || !data.success) throw new Error(data.error || 'Update failed');
       setEditingKey(null);
-      flash('ok', 'API key quotas updated.');
+      flash('ok', t(lang, 'adminMsgKeyUpdated'));
       await loadAdminData();
     } catch (err) {
       flash('err', (err as Error).message);
@@ -267,7 +267,7 @@ export function AdminConsolePage() {
     const data = (await res.json()) as { success?: boolean; error?: string };
     if (!res.ok || !data.success) flash('err', data.error || 'Revoke failed');
     else {
-      flash('ok', 'API key revoked.');
+      flash('ok', t(lang, 'adminMsgKeyRevoked'));
       await loadAdminData();
     }
   };
@@ -277,7 +277,7 @@ export function AdminConsolePage() {
     const data = (await res.json()) as { success?: boolean; error?: string };
     if (!res.ok || !data.success) flash('err', data.error || 'Delete failed');
     else {
-      flash('ok', 'API key deleted.');
+      flash('ok', t(lang, 'adminMsgKeyDeleted'));
       await loadAdminData();
     }
   };
@@ -299,7 +299,7 @@ export function AdminConsolePage() {
     if (!res.ok || !data.success) flash('err', data.error || 'Reset failed');
     else {
       if (data.sources) setSources(data.sources);
-      flash('ok', `Circuit breaker reset for ${sourceId}.`);
+      flash('ok', t(lang, 'adminMsgCircuitReset', { id: sourceId }));
     }
   };
 
@@ -317,7 +317,7 @@ export function AdminConsolePage() {
     if (!res.ok || !data.success) flash('err', data.error || 'Failed to update config');
     else {
       if (data.config) setConfig(data.config);
-      flash('ok', 'Engine refresh interval and outlier threshold updated.');
+      flash('ok', t(lang, 'adminMsgConfigSaved'));
     }
   };
 
@@ -373,7 +373,7 @@ export function AdminConsolePage() {
       setIsDefaultPassword(false);
       setCurrentPwd('');
       setNewPwd('');
-      flash('ok', 'Admin password updated.');
+      flash('ok', t(lang, 'adminMsgPwdUpdated'));
     }
   };
 
@@ -398,7 +398,7 @@ export function AdminConsolePage() {
               }}
               className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] min-h-[36px]"
             >
-              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" aria-hidden="true" />
               <span>{t(lang, 'adminBackPublic')}</span>
             </a>
 
@@ -439,6 +439,7 @@ export function AdminConsolePage() {
                 type="password"
                 autoComplete="current-password"
                 required
+                placeholder="••••••••"
                 value={loginPassword}
                 onChange={(e) => setLoginPassword(e.target.value)}
                 className="w-full min-h-[44px] px-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)]"
@@ -491,7 +492,7 @@ export function AdminConsolePage() {
             <div>
               <h1 className="text-sm sm:text-base font-bold">{t(lang, 'adminTitle')}</h1>
               <span className="text-xs font-mono-tabular text-[var(--text-secondary)]">
-                storage: {storageDriver}
+                {t(lang, 'adminStorageLabel')}: {storageDriver}
               </span>
             </div>
           </div>
@@ -515,9 +516,18 @@ export function AdminConsolePage() {
               }}
               className="min-h-[40px] px-3 rounded-xl border border-[var(--border-subtle)] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[var(--bg-hover)]"
             >
-              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" aria-hidden="true" />
               <span>{t(lang, 'adminBackPublic')}</span>
             </a>
+
+            <button
+              type="button"
+              onClick={toggleLang}
+              aria-label={t(lang, 'switchLangAria')}
+              className="min-h-[40px] px-3 rounded-xl border border-[var(--border-subtle)] text-xs font-semibold hover:bg-[var(--bg-hover)]"
+            >
+              {t(lang, 'switchLang')}
+            </button>
 
             <button
               type="button"
@@ -571,9 +581,9 @@ export function AdminConsolePage() {
           </div>
         )}
 
-        {/* Admin Section Tabs: single-row swipe on mobile */}
+        {/* Admin Section Tabs: wrapped on mobile so all 4 tabs stay reachable with zero clipping */}
         <nav
-          className="flex flex-nowrap sm:flex-wrap gap-1.5 border-b border-[var(--border-subtle)] pb-3 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0"
+          className="flex flex-wrap gap-1.5 border-b border-[var(--border-subtle)] pb-3"
           role="tablist"
         >
           {tabs.map((item) => {
@@ -755,20 +765,22 @@ export function AdminConsolePage() {
                           ? t(lang, 'adminLimitDefault')
                           : k.rateLimitPerMinute === 0
                             ? t(lang, 'adminLimitUnlimited')
-                            : `${k.rateLimitPerMinute}/min`}
+                            : t(lang, 'adminPerMin', { n: formatNumber(k.rateLimitPerMinute, lang) })}
                       </span>
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
                       <div className="flex gap-1.5">
                         <span className="px-2 py-0.5 rounded bg-[var(--bg-elevated)] font-semibold">
-                          SSE: {k.allowStream ? 'On' : 'Off'}
+                          {t(lang, 'adminPermStream')}: {k.allowStream ? t(lang, 'adminEnabled') : t(lang, 'adminDisabled')}
                         </span>
                         <span className="px-2 py-0.5 rounded bg-[var(--bg-elevated)] font-semibold">
-                          Arb: {k.allowArbitrage ? 'On' : 'Off'}
+                          {t(lang, 'adminPermArb')}: {k.allowArbitrage ? t(lang, 'adminEnabled') : t(lang, 'adminDisabled')}
                         </span>
                       </div>
-                      <span className="font-mono-tabular">{formatNumber(k.useCount, lang)} hits</span>
+                      <span className="font-mono-tabular">
+                        {t(lang, 'adminHits', { n: formatNumber(k.useCount, lang) })}
+                      </span>
                     </div>
 
                     {k.source !== 'env' && (
@@ -831,7 +843,7 @@ export function AdminConsolePage() {
                           <div className="font-mono-tabular text-[var(--text-secondary)]">
                             {k.prefix} ·{' '}
                             <span style={{ color: k.status === 'active' ? 'var(--up)' : 'var(--down)' }}>
-                              {k.status}
+                              {k.status === 'active' ? t(lang, 'adminStatusActive') : t(lang, 'adminStatusRevoked')}
                             </span>
                           </div>
                         </td>
@@ -840,7 +852,7 @@ export function AdminConsolePage() {
                             ? t(lang, 'adminLimitDefault')
                             : k.rateLimitPerMinute === 0
                               ? t(lang, 'adminLimitUnlimited')
-                              : `${k.rateLimitPerMinute}/min`}
+                              : t(lang, 'adminPerMin', { n: formatNumber(k.rateLimitPerMinute, lang) })}
                         </td>
                         <td className="py-3 px-3">
                           <div className="flex flex-wrap gap-1.5">
@@ -851,7 +863,7 @@ export function AdminConsolePage() {
                                 color: k.allowStream ? 'var(--up)' : 'var(--text-secondary)',
                               }}
                             >
-                              SSE: {k.allowStream ? 'On' : 'Off'}
+                              {t(lang, 'adminPermStream')}: {k.allowStream ? t(lang, 'adminEnabled') : t(lang, 'adminDisabled')}
                             </span>
                             <span
                               className="px-2 py-0.5 rounded font-semibold"
@@ -860,12 +872,12 @@ export function AdminConsolePage() {
                                 color: k.allowArbitrage ? 'var(--up)' : 'var(--text-secondary)',
                               }}
                             >
-                              Arb: {k.allowArbitrage ? 'On' : 'Off'}
+                              {t(lang, 'adminPermArb')}: {k.allowArbitrage ? t(lang, 'adminEnabled') : t(lang, 'adminDisabled')}
                             </span>
                           </div>
                         </td>
                         <td className="py-3 px-3 font-mono-tabular text-[var(--text-secondary)]">
-                          <div>{formatNumber(k.useCount, lang)} hits</div>
+                          <div>{t(lang, 'adminHits', { n: formatNumber(k.useCount, lang) })}</div>
                           <div>{k.expiresAt ? k.expiresAt.slice(0, 10) : t(lang, 'adminNoExpiry')}</div>
                         </td>
                         <td className="py-3 px-4 text-end">
@@ -1052,7 +1064,7 @@ export function AdminConsolePage() {
               </button>
               {config && (
                 <span className="text-xs font-mono-tabular text-[var(--text-secondary)] ms-auto">
-                  TGJU Node: {new URL(config.tgjuUrl).host}
+                  {t(lang, 'adminTgjuNode')}: {new URL(config.tgjuUrl).host}
                 </span>
               )}
             </form>
@@ -1066,9 +1078,11 @@ export function AdminConsolePage() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="font-semibold text-sm truncate">{s.name}</div>
+                      <div className="font-semibold text-sm truncate">{lang === 'fa' ? s.nameFa : s.name}</div>
                       <div className="text-[var(--text-secondary)]">
-                        {s.nameFa} · {s.pairCount} pairs · {s.latencyMs ? `${s.latencyMs}ms` : '--'}
+                        {lang === 'fa' ? s.name : s.nameFa} · {formatNumber(s.pairCount, lang)}{' '}
+                        {s.pairCount === 1 ? t(lang, 'pairLabel') : t(lang, 'pairsLabel')} ·{' '}
+                        {formatLatency(s.latencyMs, lang)}
                       </div>
                     </div>
                     <span
@@ -1088,7 +1102,13 @@ export function AdminConsolePage() {
                               : 'var(--accent)',
                       }}
                     >
-                      {s.state}
+                      {s.state === 'healthy'
+                        ? t(lang, 'filterHealthy')
+                        : s.state === 'degraded'
+                          ? t(lang, 'filterDegraded')
+                          : s.state === 'down'
+                            ? t(lang, 'filterDown')
+                            : t(lang, 'filterDisabled')}
                     </span>
                   </div>
                   {s.lastError && <p className="text-[11px] text-[var(--down)] truncate">{s.lastError}</p>}
@@ -1115,7 +1135,7 @@ export function AdminConsolePage() {
                         color: s.enabled ? 'var(--up)' : 'var(--text-secondary)',
                       }}
                     >
-                      {s.enabled ? 'Enabled' : 'Disabled'}
+                      {s.enabled ? t(lang, 'adminEnabled') : t(lang, 'adminDisabled')}
                     </button>
                   </div>
                 </article>
@@ -1127,23 +1147,32 @@ export function AdminConsolePage() {
               <table className="w-full text-start border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
-                    <th className="py-3 px-4 font-medium text-start">Source</th>
-                    <th className="py-3 px-3 font-medium text-start">State</th>
-                    <th className="py-3 px-3 font-medium text-start">Pairs / Latency</th>
-                    <th className="py-3 px-3 font-medium text-start">Last Error</th>
-                    <th className="py-3 px-4 font-medium text-end">Controls</th>
+                    <th className="py-3 px-4 font-semibold text-start">{t(lang, 'adminColSource')}</th>
+                    <th className="py-3 px-3 font-semibold text-start">{t(lang, 'adminColState')}</th>
+                    <th className="py-3 px-3 font-semibold text-start">{t(lang, 'adminColPairsLatency')}</th>
+                    <th className="py-3 px-3 font-semibold text-start">{t(lang, 'adminColLastError')}</th>
+                    <th className="py-3 px-4 font-semibold text-end">{t(lang, 'adminColControls')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)]">
                   {sources.map((s) => (
                     <tr key={s.id} className="hover:bg-[var(--bg-hover)]">
                       <td className="py-3 px-4">
-                        <div className="font-semibold text-sm">{s.name}</div>
-                        <div className="text-[var(--text-secondary)]">{s.nameFa} · {s.category}</div>
+                        <div className="font-semibold text-sm">{lang === 'fa' ? s.nameFa : s.name}</div>
+                        <div className="text-[var(--text-secondary)]">
+                          {lang === 'fa' ? s.name : s.nameFa} ·{' '}
+                          {s.category === 'crypto_exchange'
+                            ? t(lang, 'catCryptoEx')
+                            : s.category === 'gold_platform'
+                              ? t(lang, 'catGoldPlat')
+                              : s.category === 'iran_market'
+                                ? t(lang, 'catIranMarket')
+                                : t(lang, 'catGlobalApi')}
+                        </div>
                       </td>
                       <td className="py-3 px-3">
                         <span
-                          className="px-2 py-0.5 rounded font-semibold"
+                          className="px-2 py-0.5 rounded font-semibold whitespace-nowrap"
                           style={{
                             backgroundColor:
                               s.state === 'healthy'
@@ -1159,11 +1188,19 @@ export function AdminConsolePage() {
                                   : 'var(--accent)',
                           }}
                         >
-                          {s.state}
+                          {s.state === 'healthy'
+                            ? t(lang, 'filterHealthy')
+                            : s.state === 'degraded'
+                              ? t(lang, 'filterDegraded')
+                              : s.state === 'down'
+                                ? t(lang, 'filterDown')
+                                : t(lang, 'filterDisabled')}
                         </span>
                       </td>
-                      <td className="py-3 px-3 font-mono-tabular">
-                        {s.pairCount} pairs · {s.latencyMs ? `${s.latencyMs}ms` : '--'}
+                      <td className="py-3 px-3 font-mono-tabular whitespace-nowrap">
+                        {formatNumber(s.pairCount, lang)}{' '}
+                        {s.pairCount === 1 ? t(lang, 'pairLabel') : t(lang, 'pairsLabel')} ·{' '}
+                        {formatLatency(s.latencyMs, lang)}
                       </td>
                       <td className="py-3 px-3 text-[var(--text-secondary)] max-w-xs truncate">
                         {s.lastError || '--'}
@@ -1174,7 +1211,7 @@ export function AdminConsolePage() {
                             <button
                               type="button"
                               onClick={() => void handleResetCircuit(s.id)}
-                              className="min-h-[36px] px-2.5 rounded-lg border border-[var(--border-subtle)] text-[var(--accent)] inline-flex items-center gap-1 font-semibold"
+                              className="min-h-[36px] px-2.5 rounded-lg border border-[var(--border-subtle)] text-[var(--accent)] inline-flex items-center gap-1 font-semibold whitespace-nowrap"
                             >
                               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                               <span>{t(lang, 'adminResetCircuit')}</span>
@@ -1185,14 +1222,14 @@ export function AdminConsolePage() {
                             role="switch"
                             aria-checked={s.enabled}
                             onClick={() => void handleToggleSource(s.id, !s.enabled)}
-                            className="min-h-[36px] px-3 rounded-lg border text-xs font-semibold"
+                            className="min-h-[36px] px-3 rounded-lg border text-xs font-semibold whitespace-nowrap"
                             style={{
                               backgroundColor: s.enabled ? 'var(--up-soft)' : 'var(--bg-elevated)',
                               borderColor: s.enabled ? 'var(--up)' : 'var(--border-subtle)',
                               color: s.enabled ? 'var(--up)' : 'var(--text-secondary)',
                             }}
                           >
-                            {s.enabled ? 'Enabled' : 'Disabled'}
+                            {s.enabled ? t(lang, 'adminEnabled') : t(lang, 'adminDisabled')}
                           </button>
                         </div>
                       </td>
@@ -1277,7 +1314,9 @@ export function AdminConsolePage() {
                   >
                     <div className="min-w-0">
                       <div className="font-mono-tabular text-xs font-bold text-[var(--accent)]">{item.code}</div>
-                      <div className="text-xs text-[var(--text-secondary)] truncate">{item.nameEn}</div>
+                      <div className="text-xs text-[var(--text-secondary)] truncate">
+                        {lang === 'fa' ? item.name : item.nameEn}
+                      </div>
                     </div>
                     <button
                       type="button"
@@ -1311,14 +1350,22 @@ export function AdminConsolePage() {
                       key={lvl}
                       type="button"
                       onClick={() => setLogFilter(lvl)}
-                      className="min-h-[36px] px-3 rounded-lg border text-xs font-semibold capitalize"
+                      className="min-h-[36px] px-3 rounded-lg border text-xs font-semibold"
                       style={{
                         backgroundColor: logFilter === lvl ? 'var(--bg-elevated)' : 'transparent',
                         borderColor: logFilter === lvl ? 'var(--accent)' : 'var(--border-subtle)',
                         color: logFilter === lvl ? 'var(--accent)' : 'var(--text-secondary)',
                       }}
                     >
-                      {lvl}
+                      {lvl === 'all'
+                        ? t(lang, 'adminLogAll')
+                        : lvl === 'info'
+                          ? t(lang, 'adminLogInfo')
+                          : lvl === 'success'
+                            ? t(lang, 'adminLogSuccess')
+                            : lvl === 'warn'
+                              ? t(lang, 'adminLogWarn')
+                              : t(lang, 'adminLogError')}
                     </button>
                   ))}
                 </div>
@@ -1377,6 +1424,7 @@ export function AdminConsolePage() {
                   id="pwd-current"
                   type="password"
                   required
+                  placeholder="••••••••"
                   value={currentPwd}
                   onChange={(e) => setCurrentPwd(e.target.value)}
                   className="w-full min-h-[44px] px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
@@ -1391,6 +1439,7 @@ export function AdminConsolePage() {
                   type="password"
                   required
                   minLength={6}
+                  placeholder="••••••••"
                   value={newPwd}
                   onChange={(e) => setNewPwd(e.target.value)}
                   className="w-full min-h-[44px] px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"

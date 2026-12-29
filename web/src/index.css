@@ -76,9 +76,23 @@
     scroll-margin-bottom: 132px;
   }
 
+  /* Hide native number input spinner arrows across browsers */
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
   html[lang="fa"],
   html[lang="fa"] body {
     font-family: 'Vazirmatn', 'Outfit', system-ui, sans-serif;
+    font-weight: 500;
+    -webkit-font-smoothing: auto;
   }
 
   body {

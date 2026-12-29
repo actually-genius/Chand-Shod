@@ -22,9 +22,30 @@ export function convertTomanToDisplayUnit(
   if (displayUnit === 'usd') {
     if (!usdToman || usdToman <= 0) return { value: null, decimals: 2 };
     const val = tomanValue / usdToman;
-    return { value: val, decimals: val >= 100 ? 2 : 4 };
+    return { value: val, decimals: val >= 100 ? 2 : val >= 1 ? 4 : 6 };
   }
   return { value: Math.round(tomanValue), decimals: 0 };
+}
+
+export function formatSignedPercent(
+  value: number | null | undefined,
+  lang: Lang,
+  decimals = 2,
+): string {
+  const n = Number(value ?? 0);
+  if (!Number.isFinite(n)) return lang === 'fa' ? '۰٪' : '0.00%';
+  const absStr = Math.abs(n).toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+  const sign = n > 0.0001 ? '+' : n < -0.0001 ? '-' : '';
+  return lang === 'fa' ? `\u2066${sign}${absStr}٪\u2069` : `${sign}${absStr}%`;
+}
+
+export function formatLatency(ms: number | null | undefined, lang: Lang): string {
+  if (ms === null || ms === undefined || !Number.isFinite(ms)) return '--';
+  const num = formatNumber(Math.round(ms), lang);
+  return lang === 'fa' ? `${num} میلی‌ثانیه` : `${num}ms`;
 }
 
 export function formatCompactPrice(
@@ -40,17 +61,17 @@ export function formatCompactPrice(
   if (abs >= 1_000_000_000) {
     const scaled = value / 1_000_000_000;
     const num = scaled.toLocaleString(locale, { maximumFractionDigits: abs >= 100_000_000_000 ? 1 : 2 });
-    return lang === 'fa' ? `${prefix}${num} م` : `${prefix}${num}B`;
+    return lang === 'fa' ? `${prefix}${num} میلیارد` : `${prefix}${num}B`;
   }
   if (abs >= 1_000_000) {
     const scaled = value / 1_000_000;
     const num = scaled.toLocaleString(locale, { maximumFractionDigits: abs >= 100_000_000 ? 1 : 2 });
-    return lang === 'fa' ? `${prefix}${num} م‌ت` : `${prefix}${num}M`;
+    return lang === 'fa' ? `${prefix}${num} میلیون` : `${prefix}${num}M`;
   }
   if (abs >= 10_000) {
     const scaled = value / 1_000;
     const num = scaled.toLocaleString(locale, { maximumFractionDigits: 1 });
-    return lang === 'fa' ? `${prefix}${num} ه` : `${prefix}${num}K`;
+    return lang === 'fa' ? `${prefix}${num} هزار` : `${prefix}${num}K`;
   }
   if (abs >= 100) {
     return `${prefix}${value.toLocaleString(locale, { maximumFractionDigits: displayUnit === 'usd' ? 2 : 0 })}`;
@@ -119,7 +140,7 @@ export function getRateInDisplayUnit(
         value: rate.usd,
         suffixEn: 'USD',
         suffixFa: 'دلار',
-        decimals: rate.usd >= 100 ? 2 : 4,
+        decimals: rate.usd >= 100 ? 2 : rate.usd >= 1 ? 4 : 6,
       };
     }
     if (rate.toman !== null && usdToman && usdToman > 0) {
@@ -128,7 +149,7 @@ export function getRateInDisplayUnit(
         value: val,
         suffixEn: 'USD',
         suffixFa: 'دلار',
-        decimals: val >= 100 ? 2 : 4,
+        decimals: val >= 100 ? 2 : val >= 1 ? 4 : 6,
       };
     }
   }
@@ -167,9 +188,9 @@ export function formatDelta(changePercent: number | null | undefined, lang: Lang
     maximumFractionDigits: 2,
   });
   if (n > 0) {
-    return { label: `▲ +${absStr}${lang === 'fa' ? '٪' : '%'}`, direction: 'up' };
+    return { label: lang === 'fa' ? `\u2066▲ +${absStr}٪\u2069` : `▲ +${absStr}%`, direction: 'up' };
   }
-  return { label: `▼ -${absStr}${lang === 'fa' ? '٪' : '%'}`, direction: 'down' };
+  return { label: lang === 'fa' ? `\u2066▼ -${absStr}٪\u2069` : `▼ -${absStr}%`, direction: 'down' };
 }
 
 export function formatShortTime(isoUtc: string | null | undefined, lang: Lang): string {

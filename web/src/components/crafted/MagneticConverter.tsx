@@ -84,6 +84,13 @@ export function MagneticConverter({ rates, defaultFrom = 'USD' }: MagneticConver
     return lang === 'fa' ? `${code} · ${r.name}` : `${code} · ${r.name_en}`;
   };
 
+  const shortCodeLabel = (code: string) => {
+    if (code === 'TOMAN') return lang === 'fa' ? 'تومان' : 'TOMAN';
+    if (code === 'RIAL') return lang === 'fa' ? 'ریال' : 'RIAL';
+    if (lang === 'fa') return rates[code]?.name ?? code;
+    return code;
+  };
+
   return (
     <section
       aria-label={t(lang, 'converterTitle')}
@@ -92,8 +99,12 @@ export function MagneticConverter({ rates, defaultFrom = 'USD' }: MagneticConver
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <h2 className="text-sm font-semibold text-[var(--text-primary)]">{t(lang, 'converterTitle')}</h2>
         {unitRate !== null && (
-          <span className="text-[11px] sm:text-xs font-mono-tabular text-[var(--text-secondary)] truncate">
-            1 {fromCode} = {formatNumber(unitRate, lang, targetIsIran ? 0 : 4)} {toCode}
+          <span
+            dir={lang === 'fa' ? 'rtl' : 'ltr'}
+            className="text-[11px] sm:text-xs font-mono-tabular font-medium text-[var(--text-secondary)] whitespace-nowrap"
+          >
+            {formatNumber(1, lang)} {shortCodeLabel(fromCode)} = {formatNumber(unitRate, lang, targetIsIran ? 0 : 4)}{' '}
+            {shortCodeLabel(toCode)}
           </span>
         )}
       </div>

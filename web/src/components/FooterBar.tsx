@@ -7,7 +7,7 @@ export function FooterBar() {
   return (
     <footer
       className="border-t border-[var(--border-subtle)] mt-10 sm:mt-14"
-      style={{ paddingBottom: 'calc(6.25rem + env(safe-area-inset-bottom, 0px))' }}
+      style={{ paddingBottom: 'calc(7.5rem + env(safe-area-inset-bottom, 0px))' }}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[var(--text-secondary)]">
         <p className="max-w-xl leading-relaxed">{t(lang, 'footerDisclaimer')}</p>

@@ -2,7 +2,7 @@ import { fetchJsonSafe, rialToToman, toPositiveNumber, type PriceProvider, type 
 
 function normalizeGoldGramToman(raw: number | null): number | null {
   if (!raw || raw <= 0) return null;
-  // Iranian 18K gold per gram is typically 2M-20M Toman; per milligram in Rial is ~20k-200k; per gram in Rial is ~20M-200M.
+  // Iranian 18K gold per gram is >20M Toman (200M+ Rial); per milligram in Toman is ~20k-100k; in Rial is ~200k-1M.
   if (raw < 100_000) {
     // Milligram in Toman -> * 1000
     return Math.round(raw * 1000);
@@ -11,7 +11,7 @@ function normalizeGoldGramToman(raw: number | null): number | null {
     // Milligram in Rial -> * 100
     return Math.round(raw * 100);
   }
-  if (raw >= 25_000_000) {
+  if (raw >= 100_000_000) {
     // Gram in Rial -> / 10
     return rialToToman(raw);
   }

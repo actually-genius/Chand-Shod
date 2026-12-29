@@ -1,7 +1,7 @@
 import { ExternalLink } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useApp } from '@/context/AppContext';
-import { formatNumber, formatShortTime } from '@/lib/format';
+import { formatLatency, formatNumber, formatShortTime } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import type { SourceCategory, SourceHealthState } from '@/types/market';
 
@@ -47,18 +47,18 @@ export function SourcesPage() {
         <p className="text-xs sm:text-sm text-[var(--text-secondary)] max-w-2xl">{t(lang, 'sourcesSubtitle')}</p>
       </div>
 
-      {/* Swipeable single-row filter bars on mobile; clean split row on desktop */}
+      {/* Wrapped filter bars so zero chips clip off-screen on 375px phones */}
       <div className="space-y-2.5 lg:space-y-0 lg:flex lg:items-center lg:justify-between gap-3">
         <div
-          className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar -mx-3 px-3 sm:mx-0 sm:px-0"
+          className="flex flex-wrap items-center gap-1.5"
           role="group"
-          aria-label="Filter by health state"
+          aria-label={t(lang, 'ariaHealthFilter')}
         >
           {(['all', 'healthy', 'degraded', 'down', 'disabled'] as const).map((st) => {
             const active = stateFilter === st;
             const label =
               st === 'all'
-                ? `${t(lang, 'filterAll')} (${sources.length})`
+                ? `${t(lang, 'filterAll')} (${formatNumber(sources.length, lang)})`
                 : st === 'healthy'
                   ? t(lang, 'filterHealthy')
                   : st === 'degraded'
@@ -72,7 +72,7 @@ export function SourcesPage() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setStateFilter(st)}
-                className="min-h-[44px] sm:min-h-[38px] px-3.5 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+                className="min-h-[40px] sm:min-h-[38px] px-3 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
                 style={{
                   backgroundColor: active ? 'var(--accent)' : 'var(--bg-surface)',
                   borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
@@ -86,9 +86,9 @@ export function SourcesPage() {
         </div>
 
         <div
-          className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar -mx-3 px-3 sm:mx-0 sm:px-0"
+          className="flex flex-wrap items-center gap-1.5"
           role="group"
-          aria-label="Filter by source category"
+          aria-label={t(lang, 'ariaSourceCatFilter')}
         >
           {(['all', 'crypto_exchange', 'gold_platform', 'iran_market', 'global_api'] as const).map((c) => {
             const active = catFilter === c;
@@ -98,7 +98,7 @@ export function SourcesPage() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setCatFilter(c)}
-                className="min-h-[40px] sm:min-h-[38px] px-3 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
+                className="min-h-[38px] px-3 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
                 style={{
                   backgroundColor: active ? 'var(--bg-elevated)' : 'transparent',
                   borderColor: active ? 'var(--border-strong)' : 'var(--border-subtle)',
@@ -118,6 +118,7 @@ export function SourcesPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-3.5">
           {filtered.map((s) => {
             const st = statusMeta(s.state);
+            const pairWord = s.pairCount === 1 ? t(lang, 'pairLabel') : t(lang, 'pairsLabel');
             return (
               <article
                 key={s.id}
@@ -141,11 +142,9 @@ export function SourcesPage() {
 
                 <div className="flex items-center justify-between gap-2 text-xs font-mono-tabular text-[var(--text-secondary)] pt-2 border-t border-[var(--border-subtle)]">
                   <span>
-                    {formatNumber(s.pairCount, lang)} {t(lang, 'pairsLabel')}
+                    {formatNumber(s.pairCount, lang)} {pairWord}
                   </span>
-                  <span>
-                    {s.latencyMs !== null ? `${formatNumber(s.latencyMs, lang)}ms` : '--'}
-                  </span>
+                  <span>{formatLatency(s.latencyMs, lang)}</span>
                 </div>
 
                 <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
@@ -158,7 +157,7 @@ export function SourcesPage() {
                     href={s.websiteUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label={`Open ${s.name}`}
+                    aria-label={t(lang, 'ariaOpenSource', { name: lang === 'fa' ? s.nameFa : s.name })}
                     className="min-w-[36px] min-h-[36px] rounded-lg hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0"
                   >
                     <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />

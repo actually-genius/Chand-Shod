@@ -17,8 +17,8 @@ export function LiquidGlassDock() {
 
   return (
     <nav
-      aria-label="Primary navigation"
-      className="fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100vw-1.25rem)] max-w-[420px] sm:w-auto sm:max-w-[calc(100vw-2rem)]"
+      aria-label={t(lang, 'ariaPrimaryNav')}
+      className="fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100vw-1.25rem)] max-w-[420px] sm:w-auto sm:max-w-[calc(100vw-2rem)]"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
       <div className="liquid-glass-dock rounded-2xl sm:rounded-full px-1.5 py-1.5 grid grid-cols-5 sm:flex items-center gap-1">

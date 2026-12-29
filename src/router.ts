@@ -267,6 +267,7 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
       pageTitle: 'Chand Shod? API Documentation',
       favicon: '/favicon.svg',
       darkMode: true,
+      showDeveloperTools: 'never',
       theme: 'none',
       customCss: DIRECTION_A_SCALAR_CSS,
       hideClientButton: false,

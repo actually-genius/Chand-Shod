@@ -10,7 +10,9 @@ import {
   convertTomanToDisplayUnit,
   formatChartTimestamp,
   formatDelta,
+  formatLatency,
   formatNumber,
+  formatSignedPercent,
   getRateInDisplayUnit,
 } from '@/lib/format';
 import { t } from '@/lib/i18n';
@@ -161,15 +163,22 @@ export function MarketStagePage() {
   const minDisplay = convertTomanToDisplayUnit(minVal, unit, usdToman);
   const maxDisplay = convertTomanToDisplayUnit(maxVal, unit, usdToman);
 
-  const effectiveChartUnit: DisplayUnit = activeRate?.unit === 'usd' ? 'usd' : unit;
+  // Keep USD's own historical chart in Toman (1 USD = $1.00 always, so dividing past Toman rates by today's USD creates a fake $0.97 chart).
+  const isUsdBaseChart = activeSymbol === 'USD' && unit === 'usd';
+  const effectiveChartUnit: DisplayUnit = isUsdBaseChart
+    ? 'toman'
+    : activeRate?.unit === 'usd'
+      ? 'usd'
+      : unit;
   const chartScale =
-    history?.unit === 'toman'
+    !isUsdBaseChart && history?.unit === 'toman'
       ? unit === 'rial'
         ? 10
         : unit === 'usd' && usdToman
           ? 1 / usdToman
           : 1
       : 1;
+  const statsPriceDecimals = isUsdBaseChart ? 0 : heroPriceDecimals;
   const hasCandles = Boolean(history?.points?.some((p) => p.open !== undefined && p.high !== undefined));
 
   const periodStats = useMemo(() => {
@@ -220,7 +229,7 @@ export function MarketStagePage() {
 
   const categories: Array<{ id: CategoryFilter; label: string }> = [
     { id: 'all', label: t(lang, 'catAll') },
-    { id: 'pinned', label: `${t(lang, 'catPinned')} (${pinnedCodes.length})` },
+    { id: 'pinned', label: `${t(lang, 'catPinned')} (${formatNumber(pinnedCodes.length, lang)})` },
     { id: 'fiat', label: t(lang, 'catFiat') },
     { id: 'crypto', label: t(lang, 'catCrypto') },
     { id: 'gold', label: t(lang, 'catGold') },
@@ -230,7 +239,7 @@ export function MarketStagePage() {
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 lg:py-8 space-y-6 sm:space-y-8">
       {/* Three-state layout: Phone (stacked compact), Tablet (hero + 2-col tools), Desktop (7:5 split stage) */}
-      <section aria-label="Selected market consensus stage" className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+      <section aria-label={t(lang, 'ariaMarketStage')} className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
         {/* Hero Chart & Consensus Price Stage */}
         <div className="lg:col-span-7 min-w-0 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5">
           <div className="space-y-2.5 sm:space-y-3">
@@ -242,9 +251,12 @@ export function MarketStagePage() {
                     {activeSymbol}
                   </span>
                   <span className="text-xs text-[var(--text-secondary)]">
-                    {t(lang, 'medianOfSources', {
-                      count: formatNumber(consensus?.activeSourcesCount ?? activeRate?.sources_count ?? 1, lang),
-                    })}
+                    {(() => {
+                      const srcN = consensus?.activeSourcesCount ?? activeRate?.sources_count ?? 1;
+                      return t(lang, srcN === 1 ? 'medianOfSource' : 'medianOfSources', {
+                        count: formatNumber(srcN, lang),
+                      });
+                    })()}
                   </span>
                 </div>
                 <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] truncate">
@@ -256,7 +268,7 @@ export function MarketStagePage() {
                 {activeRate?.unit !== 'usd' && (
                   <div
                     role="group"
-                    aria-label="Display currency unit"
+                    aria-label={t(lang, 'ariaUnitGroup')}
                     className="inline-flex p-0.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[11px] shrink-0"
                   >
                     {(['toman', 'rial', 'usd'] as DisplayUnit[]).map((u) => {
@@ -343,7 +355,7 @@ export function MarketStagePage() {
                 <span>
                   {t(lang, 'chartPeriodHigh')}:{' '}
                   <strong className="text-[var(--text-primary)]">
-                    {formatNumber(periodStats.hi, lang, heroPriceDecimals)}
+                    {formatNumber(periodStats.hi, lang, statsPriceDecimals)}
                   </strong>
                 </span>
               )}
@@ -351,7 +363,7 @@ export function MarketStagePage() {
                 <span>
                   {t(lang, 'chartPeriodLow')}:{' '}
                   <strong className="text-[var(--text-primary)]">
-                    {formatNumber(periodStats.lo, lang, heroPriceDecimals)}
+                    {formatNumber(periodStats.lo, lang, statsPriceDecimals)}
                   </strong>
                 </span>
               )}
@@ -374,8 +386,8 @@ export function MarketStagePage() {
               {consensus && consensus.spreadPercent > 0 && (
                 <span>
                   {t(lang, 'marketSpread')}:{' '}
-                  <strong className="text-[var(--accent)]">
-                    {formatNumber(consensus.spreadPercent, lang, 2)}%
+                  <strong dir="ltr" className="text-[var(--accent)] inline-block">
+                    {formatSignedPercent(consensus.spreadPercent, lang, 2).replace('+', '')}
                   </strong>
                 </span>
               )}
@@ -434,7 +446,11 @@ export function MarketStagePage() {
                   </>
                 ) : history?.source ? (
                   <span className="text-[11px] text-[var(--text-secondary)]">
-                    {t(lang, 'chartSourceLabel', { source: history.source })}
+                    {t(lang, 'chartSourceLabel', {
+                      source:
+                        historySources.find((s) => s.id === history.sourceId)?.[lang === 'fa' ? 'labelFa' : 'label'] ??
+                        history.source,
+                    })}
                   </span>
                 ) : null}
               </div>
@@ -542,7 +558,14 @@ export function MarketStagePage() {
                     rangeMax > rangeMin
                       ? Math.min(96, Math.max(4, ((rawNumeric - rangeMin) / span) * 100))
                       : 50;
-                  const devPrefix = q.deviationPercent > 0 ? '+' : '';
+                  const devColor = q.isOutlier
+                    ? 'var(--down)'
+                    : Math.abs(q.deviationPercent) < 0.05
+                      ? 'var(--text-secondary)'
+                      : q.deviationPercent < 0
+                        ? 'var(--up)'
+                        : 'var(--accent)';
+                  const showUsdSuffix = activeRate?.unit === 'usd' || unit === 'usd';
 
                   return (
                     <div key={q.sourceId} className="space-y-1.5">
@@ -552,7 +575,7 @@ export function MarketStagePage() {
                             {lang === 'fa' ? q.sourceNameFa : q.sourceName}
                           </span>
                           <span className="font-mono-tabular text-[11px] text-[var(--text-secondary)] shrink-0">
-                            {q.latencyMs}ms
+                            {formatLatency(q.latencyMs, lang)}
                           </span>
                           {q.isOutlier && (
                             <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[var(--down-soft)] text-[var(--down)] shrink-0">
@@ -561,24 +584,17 @@ export function MarketStagePage() {
                           )}
                         </div>
                         <div className="flex items-center gap-2 font-mono-tabular shrink-0">
-                          <span className="font-semibold text-[var(--text-primary)]">
-                            {effectiveChartUnit === 'usd' && quoteConverted.value !== null ? '$' : ''}
+                          <span className="font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                            {showUsdSuffix && quoteConverted.value !== null && lang === 'en' ? '$' : ''}
                             {formatNumber(quoteConverted.value, lang, quoteConverted.decimals)}
+                            {showUsdSuffix && quoteConverted.value !== null && lang === 'fa' ? ' دلار' : ''}
                           </span>
                           <span
-                            className="w-13 text-end text-[11px]"
-                            style={{
-                              color: q.isOutlier
-                                ? 'var(--down)'
-                                : Math.abs(q.deviationPercent) < 0.05
-                                  ? 'var(--text-secondary)'
-                                  : q.deviationPercent < 0
-                                    ? 'var(--up)'
-                                    : 'var(--accent)',
-                            }}
+                            dir="ltr"
+                            className="min-w-[54px] text-end text-[11px] font-medium"
+                            style={{ color: devColor }}
                           >
-                            {devPrefix}
-                            {q.deviationPercent.toFixed(2)}%
+                            {formatSignedPercent(q.deviationPercent, lang, 2)}
                           </span>
                         </div>
                       </div>
@@ -605,11 +621,11 @@ export function MarketStagePage() {
       {/* Watchlist & Categorized Asset Directory */}
       <section aria-label={t(lang, 'watchlistTitle')} className="space-y-3.5 sm:space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          {/* Single-row swipeable strip on mobile; wrapped pill group on tablet/desktop */}
+          {/* Wrapped pill group so every category (incl. Coins / سکه) stays visible on 375px phones */}
           <div
-            className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar -mx-3 px-3 sm:mx-0 sm:px-0 pb-0.5 sm:pb-0"
+            className="flex flex-wrap items-center gap-1.5"
             role="group"
-            aria-label="Asset categories"
+            aria-label={t(lang, 'ariaCategories')}
           >
             {categories.map((c) => {
               const active = category === c.id;
@@ -709,15 +725,16 @@ export function MarketStagePage() {
                         className="flex-1 min-w-0 min-h-[48px] flex items-center justify-between gap-3 text-start"
                       >
                         <div className="min-w-0">
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                             <span
-                              className="font-mono-tabular text-xs font-bold"
+                              className="font-mono-tabular text-xs font-bold truncate"
                               style={{ color: isSelected ? 'var(--accent)' : 'var(--text-primary)' }}
                             >
                               {item.code}
                             </span>
-                            <span className="text-[11px] font-mono-tabular text-[var(--text-secondary)]">
-                              · {formatNumber(srcCount, lang)} {t(lang, 'colSources').toLowerCase()}
+                            <span className="text-[11px] font-mono-tabular text-[var(--text-secondary)] whitespace-nowrap shrink-0">
+                              · {formatNumber(srcCount, lang)}{' '}
+                              {srcCount === 1 ? t(lang, 'sourceSingular') : t(lang, 'sourcePlural')}
                             </span>
                           </div>
                           <span className="block text-xs text-[var(--text-secondary)] truncate mt-0.5">
@@ -825,13 +842,19 @@ export function MarketStagePage() {
                             </button>
                           </td>
 
-                          <td className="py-2 px-3 text-xs text-[var(--text-secondary)] font-mono-tabular">
+                          <td className="py-2 px-3 text-xs font-medium text-[var(--text-secondary)] font-mono-tabular">
                             {formatNumber(srcCount, lang)}
                           </td>
 
-                          <td className="py-2 px-3 hidden lg:table-cell text-xs text-[var(--text-secondary)] font-mono-tabular">
+                          <td className="py-2 px-3 hidden lg:table-cell text-[13px] font-medium text-[var(--text-secondary)] font-mono-tabular whitespace-nowrap">
                             {rowMin && rowMax && rowMin !== rowMax
-                              ? `${formatNumber(unit === 'rial' ? rowMin * 10 : rowMin, lang)} - ${formatNumber(unit === 'rial' ? rowMax * 10 : rowMax, lang)}`
+                              ? (() => {
+                                  const lo = convertTomanToDisplayUnit(rowMin, unit, usdToman);
+                                  const hi = convertTomanToDisplayUnit(rowMax, unit, usdToman);
+                                  return lo.value !== null && hi.value !== null
+                                    ? `${formatNumber(lo.value, lang, lo.decimals)} - ${formatNumber(hi.value, lang, hi.decimals)}`
+                                    : '--';
+                                })()
                               : '--'}
                           </td>
 
@@ -844,7 +867,7 @@ export function MarketStagePage() {
                               <span className="block text-sm font-bold text-[var(--text-primary)]">
                                 {formatNumber(disp.value, lang, disp.decimals)}
                               </span>
-                              <span className="block text-[11px] text-[var(--text-secondary)]">
+                              <span className="block text-xs font-medium text-[var(--text-secondary)]">
                                 {lang === 'fa' ? disp.suffixFa : disp.suffixEn}
                               </span>
                             </button>

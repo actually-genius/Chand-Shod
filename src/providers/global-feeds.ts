@@ -42,7 +42,7 @@ function usdPerUnitFromBaseUsdMap(rates: Record<string, number>, code: string): 
 export const fawazCurrencyProvider: PriceProvider = {
   id: 'fawaz_currency',
   name: 'Fawaz Currency API',
-  nameFa: 'فواز احمد Currency API',
+  nameFa: 'فواز احمد (ارز)',
   category: 'global_api',
   websiteUrl: 'https://github.com/fawazahmed0/exchange-api',
   async fetchQuotes(ctx) {

@@ -118,7 +118,7 @@ export class MultiSourceAggregator {
       c.lastError = null;
     } else {
       c.consecutiveFailures++;
-      c.lastError = errorMessage || 'TGJU fetch failed';
+      c.lastError = (errorMessage || 'TGJU fetch failed').split('For more information, pass')[0].trim();
     }
   }
 
@@ -220,7 +220,7 @@ export class MultiSourceAggregator {
         } catch (err) {
           const msg = (err as Error).message || 'Fetch error';
           circuit.consecutiveFailures++;
-          circuit.lastError = msg;
+          circuit.lastError = msg.split('For more information, pass')[0].trim();
           circuit.latencyMs = Date.now() - started;
           if (circuit.consecutiveFailures >= CIRCUIT_FAILURE_THRESHOLD) {
             circuit.cooldownUntilMs = Date.now() + CIRCUIT_COOLDOWN_MS;
