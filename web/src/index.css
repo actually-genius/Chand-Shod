@@ -1,0 +1,189 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="dark"] {
+  --bg-canvas: #0a0a0c;
+  --bg-surface: #121317;
+  --bg-elevated: #181a20;
+  --bg-hover: #1e212a;
+  --border-subtle: #242731;
+  --border-strong: #323645;
+  --text-primary: #f4f4f6;
+  --text-secondary: #9ca3af;
+  --text-muted: #9ca3af;
+  --accent: #eab308;
+  --accent-ink: #0a0a0c;
+  --accent-soft: rgba(234, 179, 8, 0.14);
+  --up: #34d399;
+  --up-soft: rgba(52, 211, 153, 0.14);
+  --down: #f87171;
+  --down-soft: rgba(248, 113, 113, 0.14);
+  --glass-bg: rgba(18, 19, 24, 0.76);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-specular: rgba(255, 255, 255, 0.08);
+  --focus-ring: #eab308;
+}
+
+[data-theme="light"] {
+  --bg-canvas: #f8f7f4;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1efea;
+  --bg-hover: #eae7df;
+  --border-subtle: #e2dfd7;
+  --border-strong: #c9c4b8;
+  --text-primary: #121214;
+  --text-secondary: #57534e;
+  --text-muted: #57534e;
+  --accent: #9a5b04;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(154, 91, 4, 0.11);
+  --up: #047857;
+  --up-soft: rgba(4, 120, 87, 0.11);
+  --down: #b91c1c;
+  --down-soft: rgba(185, 28, 28, 0.11);
+  --glass-bg: rgba(255, 255, 255, 0.84);
+  --glass-border: rgba(18, 18, 20, 0.14);
+  --glass-specular: rgba(255, 255, 255, 0.6);
+  --focus-ring: #9a5b04;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
+    scroll-padding-top: 72px;
+    scroll-padding-bottom: 112px;
+  }
+
+  input,
+  select,
+  textarea {
+    scroll-margin-bottom: 132px;
+  }
+
+  html[lang="fa"] {
+    font-family: 'Vazirmatn', 'Outfit', system-ui, sans-serif;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    overflow-x: clip;
+  }
+
+  /* R-39: Every enabled interactive control displays pointer cursor; disabled shows not-allowed */
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  input:disabled,
+  select:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  /* R-32: High-contrast visible keyboard focus ring */
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.font-mono-tabular {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-price-fluid {
+  font-size: clamp(1.75rem, 5.8vw, 3rem);
+  line-height: 1.08;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Single dose-capped Liquid Glass dock surface (R-10) */
+.liquid-glass-dock {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-specular),
+    0 12px 32px -12px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .liquid-glass-dock {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--bg-surface);
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Skip link for keyboard navigation */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.skip-link:focus {
+  top: 16px;
+}
+
+/* cmdk command palette styling */
+[cmdk-overlay] {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.62);
+  z-index: 70;
+}
+
+[cmdk-item][data-selected="true"] {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}

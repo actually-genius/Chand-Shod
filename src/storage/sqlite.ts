@@ -4,6 +4,7 @@ import { Database } from 'bun:sqlite';
 import { normalizeConfig } from '../catalog/items';
 import type {
   ApiKeyRecord,
+  ApiKeyUpdatePatch,
   BackupBundle,
   PasswordRecord,
   RatesSnapshot,
@@ -13,6 +14,42 @@ import type {
   StorageMeta,
 } from '../types';
 import { ensureWritableDir, resolveDataDir } from '../utils/paths';
+
+interface ApiKeyRow {
+  id: string;
+  name: string;
+  prefix: string;
+  key_hash: string;
+  status: 'active' | 'revoked';
+  created_at: string;
+  revoked_at: string | null;
+  last_used_at: string | null;
+  use_count: number;
+  rate_limit_per_min: number | null;
+  expires_at: string | null;
+  allow_stream: number;
+  allow_arbitrage: number;
+  note: string | null;
+}
+
+function mapApiKeyRow(r: ApiKeyRow): ApiKeyRecord {
+  return {
+    id: r.id,
+    name: r.name,
+    prefix: r.prefix,
+    keyHash: r.key_hash,
+    status: r.status,
+    createdAt: r.created_at,
+    revokedAt: r.revoked_at,
+    lastUsedAt: r.last_used_at,
+    useCount: r.use_count,
+    rateLimitPerMinute: r.rate_limit_per_min ?? null,
+    expiresAt: r.expires_at ?? null,
+    allowStream: r.allow_stream !== 0,
+    allowArbitrage: r.allow_arbitrage !== 0,
+    note: r.note ?? null,
+  };
+}
 
 export class SqliteStorageAdapter implements StorageAdapter {
   readonly meta: StorageMeta;
@@ -65,7 +102,12 @@ export class SqliteStorageAdapter implements StorageAdapter {
         created_at TEXT NOT NULL,
         revoked_at TEXT,
         last_used_at TEXT,
-        use_count INTEGER NOT NULL DEFAULT 0
+        use_count INTEGER NOT NULL DEFAULT 0,
+        rate_limit_per_min INTEGER,
+        expires_at TEXT,
+        allow_stream INTEGER NOT NULL DEFAULT 1,
+        allow_arbitrage INTEGER NOT NULL DEFAULT 1,
+        note TEXT
       );
 
       CREATE INDEX IF NOT EXISTS idx_api_keys_hash ON api_keys(key_hash);
@@ -80,7 +122,29 @@ export class SqliteStorageAdapter implements StorageAdapter {
     `);
 
     this.db = db;
+    this.ensureV3Columns();
     this.migrateLegacyJsonFiles();
+  }
+
+  // Upgrade existing v2 SQLite api_keys tables in place without losing keys.
+  private ensureV3Columns(): void {
+    const db = this.getDb();
+    const cols = db.query<{ name: string }, []>('PRAGMA table_info(api_keys)').all();
+    const existing = new Set(cols.map((c) => c.name));
+
+    const additions: Array<[string, string]> = [
+      ['rate_limit_per_min', 'ALTER TABLE api_keys ADD COLUMN rate_limit_per_min INTEGER'],
+      ['expires_at', 'ALTER TABLE api_keys ADD COLUMN expires_at TEXT'],
+      ['allow_stream', 'ALTER TABLE api_keys ADD COLUMN allow_stream INTEGER NOT NULL DEFAULT 1'],
+      ['allow_arbitrage', 'ALTER TABLE api_keys ADD COLUMN allow_arbitrage INTEGER NOT NULL DEFAULT 1'],
+      ['note', 'ALTER TABLE api_keys ADD COLUMN note TEXT'],
+    ];
+
+    for (const [col, sql] of additions) {
+      if (!existing.has(col)) {
+        db.exec(sql);
+      }
+    }
   }
 
   async close(): Promise<void> {
@@ -132,8 +196,8 @@ export class SqliteStorageAdapter implements StorageAdapter {
 
           if (Array.isArray(raw?.apiKeys)) {
             const insertKey = db.query(`
-              INSERT OR IGNORE INTO api_keys (id, name, prefix, key_hash, status, created_at, revoked_at, last_used_at, use_count)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+              INSERT OR IGNORE INTO api_keys (id, name, prefix, key_hash, status, created_at, revoked_at, last_used_at, use_count, rate_limit_per_min, expires_at, allow_stream, allow_arbitrage, note)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             `);
             for (const k of raw.apiKeys) {
               if (!k?.id || !k?.keyHash) continue;
@@ -147,6 +211,11 @@ export class SqliteStorageAdapter implements StorageAdapter {
                 k.revokedAt ? String(k.revokedAt) : null,
                 k.lastUsedAt ? String(k.lastUsedAt) : null,
                 Number(k.useCount || 0),
+                k.rateLimitPerMinute ?? null,
+                k.expiresAt ?? null,
+                k.allowStream === false ? 0 : 1,
+                k.allowArbitrage === false ? 0 : 1,
+                k.note ?? null,
               );
             }
           }
@@ -229,72 +298,27 @@ export class SqliteStorageAdapter implements StorageAdapter {
 
   async listApiKeys(): Promise<ApiKeyRecord[]> {
     const rows = this.getDb()
-      .query<
-        {
-          id: string;
-          name: string;
-          prefix: string;
-          key_hash: string;
-          status: 'active' | 'revoked';
-          created_at: string;
-          revoked_at: string | null;
-          last_used_at: string | null;
-          use_count: number;
-        },
-        []
-      >('SELECT id, name, prefix, key_hash, status, created_at, revoked_at, last_used_at, use_count FROM api_keys ORDER BY created_at DESC')
+      .query<ApiKeyRow, []>(
+        'SELECT id, name, prefix, key_hash, status, created_at, revoked_at, last_used_at, use_count, rate_limit_per_min, expires_at, allow_stream, allow_arbitrage, note FROM api_keys ORDER BY created_at DESC',
+      )
       .all();
-
-    return rows.map((r) => ({
-      id: r.id,
-      name: r.name,
-      prefix: r.prefix,
-      keyHash: r.key_hash,
-      status: r.status,
-      createdAt: r.created_at,
-      revokedAt: r.revoked_at,
-      lastUsedAt: r.last_used_at,
-      useCount: r.use_count,
-    }));
+    return rows.map(mapApiKeyRow);
   }
 
   async getApiKeyByHash(keyHash: string): Promise<ApiKeyRecord | null> {
-    const r = this.getDb()
-      .query<
-        {
-          id: string;
-          name: string;
-          prefix: string;
-          key_hash: string;
-          status: 'active' | 'revoked';
-          created_at: string;
-          revoked_at: string | null;
-          last_used_at: string | null;
-          use_count: number;
-        },
-        [string]
-      >('SELECT id, name, prefix, key_hash, status, created_at, revoked_at, last_used_at, use_count FROM api_keys WHERE key_hash = ?')
+    const row = this.getDb()
+      .query<ApiKeyRow, [string]>(
+        'SELECT id, name, prefix, key_hash, status, created_at, revoked_at, last_used_at, use_count, rate_limit_per_min, expires_at, allow_stream, allow_arbitrage, note FROM api_keys WHERE key_hash = ?',
+      )
       .get(keyHash);
-
-    if (!r) return null;
-    return {
-      id: r.id,
-      name: r.name,
-      prefix: r.prefix,
-      keyHash: r.key_hash,
-      status: r.status,
-      createdAt: r.created_at,
-      revokedAt: r.revoked_at,
-      lastUsedAt: r.last_used_at,
-      useCount: r.use_count,
-    };
+    return row ? mapApiKeyRow(row) : null;
   }
 
   async createApiKey(record: ApiKeyRecord): Promise<void> {
     this.getDb()
       .query(`
-        INSERT INTO api_keys (id, name, prefix, key_hash, status, created_at, revoked_at, last_used_at, use_count)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO api_keys (id, name, prefix, key_hash, status, created_at, revoked_at, last_used_at, use_count, rate_limit_per_min, expires_at, allow_stream, allow_arbitrage, note)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `)
       .run(
         record.id,
@@ -306,7 +330,43 @@ export class SqliteStorageAdapter implements StorageAdapter {
         record.revokedAt ?? null,
         record.lastUsedAt ?? null,
         record.useCount ?? 0,
+        record.rateLimitPerMinute ?? null,
+        record.expiresAt ?? null,
+        record.allowStream === false ? 0 : 1,
+        record.allowArbitrage === false ? 0 : 1,
+        record.note ?? null,
       );
+  }
+
+  async updateApiKey(id: string, patch: ApiKeyUpdatePatch): Promise<ApiKeyRecord | null> {
+    const db = this.getDb();
+    const existing = db
+      .query<ApiKeyRow, [string]>(
+        'SELECT id, name, prefix, key_hash, status, created_at, revoked_at, last_used_at, use_count, rate_limit_per_min, expires_at, allow_stream, allow_arbitrage, note FROM api_keys WHERE id = ?',
+      )
+      .get(id);
+    if (!existing) return null;
+
+    const nextName = patch.name !== undefined ? patch.name : existing.name;
+    const nextRate = patch.rateLimitPerMinute !== undefined ? patch.rateLimitPerMinute : existing.rate_limit_per_min;
+    const nextExpires = patch.expiresAt !== undefined ? patch.expiresAt : existing.expires_at;
+    const nextStream = patch.allowStream !== undefined ? (patch.allowStream ? 1 : 0) : existing.allow_stream;
+    const nextArbitrage =
+      patch.allowArbitrage !== undefined ? (patch.allowArbitrage ? 1 : 0) : existing.allow_arbitrage;
+    const nextNote = patch.note !== undefined ? patch.note : existing.note;
+
+    db.query(`
+      UPDATE api_keys
+      SET name = ?, rate_limit_per_min = ?, expires_at = ?, allow_stream = ?, allow_arbitrage = ?, note = ?
+      WHERE id = ?
+    `).run(nextName, nextRate, nextExpires, nextStream, nextArbitrage, nextNote, id);
+
+    const updated = db
+      .query<ApiKeyRow, [string]>(
+        'SELECT id, name, prefix, key_hash, status, created_at, revoked_at, last_used_at, use_count, rate_limit_per_min, expires_at, allow_stream, allow_arbitrage, note FROM api_keys WHERE id = ?',
+      )
+      .get(id);
+    return updated ? mapApiKeyRow(updated) : null;
   }
 
   async revokeApiKey(id: string, revokedAt: string): Promise<boolean> {
@@ -389,7 +449,7 @@ export class SqliteStorageAdapter implements StorageAdapter {
     ]);
     return {
       format: 'chand-shod-backup',
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       password,
       apiKeys,
@@ -421,14 +481,19 @@ export class SqliteStorageAdapter implements StorageAdapter {
 
       if (Array.isArray(bundle.apiKeys)) {
         const upsert = db.query(`
-          INSERT INTO api_keys (id, name, prefix, key_hash, status, created_at, revoked_at, last_used_at, use_count)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          INSERT INTO api_keys (id, name, prefix, key_hash, status, created_at, revoked_at, last_used_at, use_count, rate_limit_per_min, expires_at, allow_stream, allow_arbitrage, note)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(key_hash) DO UPDATE SET
             name = excluded.name,
             status = excluded.status,
             revoked_at = excluded.revoked_at,
             last_used_at = COALESCE(excluded.last_used_at, api_keys.last_used_at),
-            use_count = MAX(api_keys.use_count, excluded.use_count)
+            use_count = MAX(api_keys.use_count, excluded.use_count),
+            rate_limit_per_min = COALESCE(excluded.rate_limit_per_min, api_keys.rate_limit_per_min),
+            expires_at = COALESCE(excluded.expires_at, api_keys.expires_at),
+            allow_stream = excluded.allow_stream,
+            allow_arbitrage = excluded.allow_arbitrage,
+            note = COALESCE(excluded.note, api_keys.note)
         `);
         for (const k of bundle.apiKeys) {
           if (!k?.id || !k?.keyHash) continue;
@@ -442,6 +507,11 @@ export class SqliteStorageAdapter implements StorageAdapter {
             k.revokedAt ?? null,
             k.lastUsedAt ?? null,
             Number(k.useCount || 0),
+            k.rateLimitPerMinute ?? null,
+            k.expiresAt ?? null,
+            k.allowStream === false ? 0 : 1,
+            k.allowArbitrage === false ? 0 : 1,
+            k.note ?? null,
           );
           importedKeys++;
         }

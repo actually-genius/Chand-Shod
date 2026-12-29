@@ -3,6 +3,10 @@ export type AssetUnit = 'toman' | 'usd';
 export type StorageDriverName = 'sqlite' | 'upstash' | 'env-stateless';
 export type LogLevel = 'info' | 'success' | 'warn' | 'error';
 
+export type SourceCategory = 'crypto_exchange' | 'gold_platform' | 'iran_market' | 'global_api';
+export type SourceHealthState = 'healthy' | 'degraded' | 'down' | 'disabled';
+export type HistoryRange = '24H' | '7D' | '30D' | '1Y';
+
 export interface MasterItem {
   code: string;
   key: string;
@@ -19,6 +23,93 @@ export interface MasterItem {
 
 export interface MasterItemWithState extends MasterItem {
   enabled: boolean;
+}
+
+export interface SourceQuote {
+  sourceId: string;
+  sourceName: string;
+  sourceNameFa: string;
+  category: SourceCategory;
+  toman: number | null;
+  buyToman?: number | null;
+  sellToman?: number | null;
+  usd: number | null;
+  deviationPercent: number;
+  isOutlier: boolean;
+  fetchedAtUtc: string;
+  latencyMs: number;
+}
+
+export interface AssetConsensus {
+  medianToman: number | null;
+  minToman: number | null;
+  maxToman: number | null;
+  spreadPercent: number;
+  activeSourcesCount: number;
+  bestBuySource: { id: string; name: string; nameFa: string; toman: number } | null;
+  bestSellSource: { id: string; name: string; nameFa: string; toman: number } | null;
+  quotes: SourceQuote[];
+}
+
+export interface CoinBubbleInfo {
+  code: string;
+  name: string;
+  nameEn: string;
+  grossGrams: number;
+  purity: number;
+  pureGoldGrams: number;
+  intrinsicToman: number;
+  marketToman: number;
+  bubbleToman: number;
+  bubblePercent: number;
+}
+
+export interface ArbitrageOpportunity {
+  code: string;
+  name: string;
+  nameEn: string;
+  category: AssetCategory;
+  medianToman: number;
+  buySource: { id: string; name: string; nameFa: string; toman: number };
+  sellSource: { id: string; name: string; nameFa: string; toman: number };
+  spreadToman: number;
+  spreadPercent: number;
+  activeSourcesCount: number;
+}
+
+export interface ProviderStatus {
+  id: string;
+  name: string;
+  nameFa: string;
+  category: SourceCategory;
+  websiteUrl: string;
+  enabled: boolean;
+  state: SourceHealthState;
+  latencyMs: number | null;
+  pairCount: number;
+  lastSuccessAtUtc: string | null;
+  lastError: string | null;
+  consecutiveFailures: number;
+  cooldownUntilUtc: string | null;
+}
+
+export interface HistoryPoint {
+  time: number; // Unix timestamp in seconds
+  open?: number;
+  high?: number;
+  low?: number;
+  close: number;
+}
+
+export interface HistorySeriesResponse {
+  symbol: string;
+  range: HistoryRange;
+  unit: AssetUnit;
+  source: string | null;
+  available: boolean;
+  reason?: string;
+  points: HistoryPoint[];
+  cachedAtUtc: string;
 }
 
 export interface ParsedRate {
@@ -39,6 +130,11 @@ export interface ParsedRate {
   market_time: string;
   market_time_fa: string;
   market_time_en: string;
+  sources_count?: number;
+  spread_percent?: number;
+  min_toman?: number | null;
+  max_toman?: number | null;
+  consensus?: AssetConsensus;
 }
 
 export interface RatesSnapshot {
@@ -48,6 +144,9 @@ export interface RatesSnapshot {
   stale: boolean;
   count: number;
   rates: Record<string, ParsedRate>;
+  sources?: ProviderStatus[];
+  bubbles?: CoinBubbleInfo[];
+  arbitrage?: ArbitrageOpportunity[];
 }
 
 export interface ScraperConfig {
@@ -55,7 +154,9 @@ export interface ScraperConfig {
   autoScrape: boolean;
   tgjuUrl: string;
   timeoutSeconds: number;
+  outlierThresholdPercent: number;
   enabledItems: Record<string, boolean>;
+  enabledSources: Record<string, boolean>;
 }
 
 export interface PasswordRecord {
@@ -66,7 +167,15 @@ export interface PasswordRecord {
   updatedAt: string;
 }
 
-export interface ApiKeyRecord {
+export interface ApiKeyPermissions {
+  rateLimitPerMinute: number | null;
+  expiresAt: string | null;
+  allowStream: boolean;
+  allowArbitrage: boolean;
+  note?: string | null;
+}
+
+export interface ApiKeyRecord extends ApiKeyPermissions {
   id: string;
   name: string;
   prefix: string;
@@ -78,7 +187,7 @@ export interface ApiKeyRecord {
   useCount: number;
 }
 
-export interface PublicApiKey {
+export interface PublicApiKey extends ApiKeyPermissions {
   id: string;
   name: string;
   prefix: string;
@@ -88,6 +197,15 @@ export interface PublicApiKey {
   lastUsedAt: string | null;
   useCount: number;
   source?: 'database' | 'env';
+}
+
+export interface ApiKeyUpdatePatch {
+  name?: string;
+  rateLimitPerMinute?: number | null;
+  expiresAt?: string | null;
+  allowStream?: boolean;
+  allowArbitrage?: boolean;
+  note?: string | null;
 }
 
 export interface SessionRecord {
@@ -107,7 +225,7 @@ export interface LogEntry {
 
 export interface BackupBundle {
   format: 'chand-shod-backup';
-  version: 2;
+  version: 2 | 3;
   exportedAt: string;
   password: PasswordRecord | null;
   apiKeys: ApiKeyRecord[];
@@ -132,6 +250,7 @@ export interface StorageAdapter {
   listApiKeys(): Promise<ApiKeyRecord[]>;
   getApiKeyByHash(keyHash: string): Promise<ApiKeyRecord | null>;
   createApiKey(record: ApiKeyRecord): Promise<void>;
+  updateApiKey(id: string, patch: ApiKeyUpdatePatch): Promise<ApiKeyRecord | null>;
   revokeApiKey(id: string, revokedAt: string): Promise<boolean>;
   deleteApiKey(id: string): Promise<boolean>;
   recordApiKeyUsage(id: string, lastUsedAt: string): Promise<void>;

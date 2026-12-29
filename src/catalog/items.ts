@@ -784,6 +784,36 @@ export const MASTER_ITEMS_BY_CODE = new Map<string, MasterItem>(
   MASTER_ITEMS.map((item) => [item.code, item]),
 );
 
+export const DEFAULT_SOURCE_IDS = [
+  'tgju',
+  'nobitex',
+  'wallex',
+  'bitpin',
+  'tabdeal',
+  'ramzinex',
+  'okexchange',
+  'ompfinex',
+  'abantether',
+  'tetherland',
+  'bit24',
+  'exir',
+  'sarmayex',
+  'milligold',
+  'wallgold',
+  'goldika',
+  'talasea',
+  'daric',
+  'melligold',
+  'fawaz_currency',
+  'fawaz_crypto',
+  'frankfurter',
+  'exchangerate_api',
+  'coingecko',
+  'gold_api',
+] as const;
+
+export type ProviderId = (typeof DEFAULT_SOURCE_IDS)[number];
+
 export function buildDefaultConfig(): ScraperConfig {
   const enabledItems: Record<string, boolean> = {};
   const envEnabled = process.env.ENABLED_ITEMS
@@ -798,6 +828,19 @@ export function buildDefaultConfig(): ScraperConfig {
     enabledItems[item.code] = envEnabled ? envEnabled.has(item.code) : item.defaultEnabled;
   }
 
+  const enabledSources: Record<string, boolean> = {};
+  const envSources = process.env.ENABLED_SOURCES
+    ? new Set(
+        process.env.ENABLED_SOURCES.split(',')
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean),
+      )
+    : null;
+
+  for (const id of DEFAULT_SOURCE_IDS) {
+    enabledSources[id] = envSources ? envSources.has(id) : true;
+  }
+
   const envInterval = Number.parseInt(process.env.SCRAPE_INTERVAL_SECONDS || '', 10);
   const scrapeIntervalSeconds =
     Number.isFinite(envInterval) && envInterval >= 5 && envInterval <= 3600 ? envInterval : 60;
@@ -806,12 +849,18 @@ export function buildDefaultConfig(): ScraperConfig {
   const timeoutSeconds =
     Number.isFinite(envTimeout) && envTimeout >= 3 && envTimeout <= 60 ? envTimeout : 15;
 
+  const envOutlier = Number.parseFloat(process.env.OUTLIER_THRESHOLD_PERCENT || '');
+  const outlierThresholdPercent =
+    Number.isFinite(envOutlier) && envOutlier >= 1 && envOutlier <= 50 ? envOutlier : 15;
+
   return {
     scrapeIntervalSeconds,
     autoScrape: process.env.AUTO_SCRAPE !== 'false',
     tgjuUrl: DEFAULT_TGJU_URL,
     timeoutSeconds,
+    outlierThresholdPercent,
     enabledItems,
+    enabledSources,
   };
 }
 
@@ -830,6 +879,15 @@ export function normalizeConfig(raw: Partial<ScraperConfig> | null | undefined):
     }
   }
 
+  const enabledSources: Record<string, boolean> = {};
+  for (const id of DEFAULT_SOURCE_IDS) {
+    if (raw.enabledSources && Object.prototype.hasOwnProperty.call(raw.enabledSources, id)) {
+      enabledSources[id] = Boolean(raw.enabledSources[id]);
+    } else {
+      enabledSources[id] = defaults.enabledSources[id];
+    }
+  }
+
   const interval = Number(raw.scrapeIntervalSeconds);
   const scrapeIntervalSeconds =
     Number.isFinite(interval) && interval >= 5 && interval <= 3600
@@ -842,6 +900,12 @@ export function normalizeConfig(raw: Partial<ScraperConfig> | null | undefined):
       ? Math.floor(timeout)
       : defaults.timeoutSeconds;
 
+  const outlier = Number(raw.outlierThresholdPercent);
+  const outlierThresholdPercent =
+    Number.isFinite(outlier) && outlier >= 1 && outlier <= 50
+      ? Number(outlier.toFixed(1))
+      : defaults.outlierThresholdPercent;
+
   const tgjuUrl = isAllowedTgjuUrl(raw.tgjuUrl) ? raw.tgjuUrl : defaults.tgjuUrl;
 
   return {
@@ -849,7 +913,9 @@ export function normalizeConfig(raw: Partial<ScraperConfig> | null | undefined):
     autoScrape: raw.autoScrape !== undefined ? Boolean(raw.autoScrape) : defaults.autoScrape,
     tgjuUrl,
     timeoutSeconds,
+    outlierThresholdPercent,
     enabledItems,
+    enabledSources,
   };
 }
 

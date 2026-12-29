@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createRuntime } from './runtime';
 
 function printHelp() {
-  console.log(`Chand Shod? v2.0 Admin CLI
+  console.log(`Chand Shod? v3.0 Admin CLI
 
 Usage:
   bun run cli <command> [args]
@@ -128,7 +128,7 @@ async function main() {
     if (group === 'doctor') {
       const keys = await runtime.authService.listApiKeys();
       const status = runtime.scraperService.getStatus();
-      console.log('Chand Shod? v2.0 Doctor Report');
+      console.log('Chand Shod? v3.0 Doctor Report');
       console.log(`  Bun version:       ${Bun.version}`);
       console.log(`  Storage driver:    ${runtime.storage.meta.driver}`);
       console.log(`  Persistent:        ${runtime.storage.meta.persistent}`);
@@ -136,6 +136,7 @@ async function main() {
       console.log(`  Default password:  ${runtime.authService.isDefaultPassword() ? 'YES (change recommended)' : 'No'}`);
       console.log(`  Stored API keys:   ${keys.length}`);
       console.log(`  Catalog assets:    ${status.catalogCount}`);
+      console.log(`  Price sources:     ${status.sourcesHealthy}/${status.sourcesTotal}`);
       console.log(`  Cached rates:      ${status.totalRatesCount}`);
       console.log(`  TGJU node URL:     ${status.tgjuUrl}`);
       return;

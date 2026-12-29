@@ -1,6 +1,7 @@
 import { normalizeConfig } from '../catalog/items';
 import type {
   ApiKeyRecord,
+  ApiKeyUpdatePatch,
   BackupBundle,
   PasswordRecord,
   RatesSnapshot,
@@ -9,6 +10,25 @@ import type {
   StorageAdapter,
   StorageMeta,
 } from '../types';
+
+function normalizeApiKey(raw: Partial<ApiKeyRecord>): ApiKeyRecord {
+  return {
+    id: String(raw.id || ''),
+    name: String(raw.name || 'Unnamed Key'),
+    prefix: String(raw.prefix || 'csk_...'),
+    keyHash: String(raw.keyHash || ''),
+    status: raw.status === 'revoked' ? 'revoked' : 'active',
+    createdAt: String(raw.createdAt || new Date().toISOString()),
+    revokedAt: raw.revokedAt ?? null,
+    lastUsedAt: raw.lastUsedAt ?? null,
+    useCount: Number(raw.useCount || 0),
+    rateLimitPerMinute: raw.rateLimitPerMinute ?? null,
+    expiresAt: raw.expiresAt ?? null,
+    allowStream: raw.allowStream !== false,
+    allowArbitrage: raw.allowArbitrage !== false,
+    note: raw.note ?? null,
+  };
+}
 
 const PREFIX = 'chandshod:v2';
 const PASSWORD_KEY = `${PREFIX}:password`;
@@ -88,11 +108,11 @@ export class UpstashRedisStorageAdapter implements StorageAdapter {
     if (Array.isArray(raw)) {
       for (let i = 0; i < raw.length; i += 2) {
         const val = raw[i + 1];
-        if (val) records.push(JSON.parse(val) as ApiKeyRecord);
+        if (val) records.push(normalizeApiKey(JSON.parse(val) as Partial<ApiKeyRecord>));
       }
     } else {
       for (const val of Object.values(raw)) {
-        records.push(JSON.parse(val) as ApiKeyRecord);
+        records.push(normalizeApiKey(JSON.parse(val) as Partial<ApiKeyRecord>));
       }
     }
 
@@ -103,14 +123,32 @@ export class UpstashRedisStorageAdapter implements StorageAdapter {
     const id = await this.command<string | null>(['HGET', API_KEY_HASH_INDEX, keyHash]);
     if (!id) return null;
     const raw = await this.command<string | null>(['HGET', API_KEYS_HASH, id]);
-    return raw ? (JSON.parse(raw) as ApiKeyRecord) : null;
+    return raw ? normalizeApiKey(JSON.parse(raw) as Partial<ApiKeyRecord>) : null;
   }
 
   async createApiKey(record: ApiKeyRecord): Promise<void> {
     await Promise.all([
-      this.command(['HSET', API_KEYS_HASH, record.id, JSON.stringify(record)]),
+      this.command(['HSET', API_KEYS_HASH, record.id, JSON.stringify(normalizeApiKey(record))]),
       this.command(['HSET', API_KEY_HASH_INDEX, record.keyHash, record.id]),
     ]);
+  }
+
+  async updateApiKey(id: string, patch: ApiKeyUpdatePatch): Promise<ApiKeyRecord | null> {
+    const raw = await this.command<string | null>(['HGET', API_KEYS_HASH, id]);
+    if (!raw) return null;
+    const current = normalizeApiKey(JSON.parse(raw) as Partial<ApiKeyRecord>);
+    const next: ApiKeyRecord = {
+      ...current,
+      name: patch.name !== undefined ? patch.name : current.name,
+      rateLimitPerMinute:
+        patch.rateLimitPerMinute !== undefined ? patch.rateLimitPerMinute : current.rateLimitPerMinute,
+      expiresAt: patch.expiresAt !== undefined ? patch.expiresAt : current.expiresAt,
+      allowStream: patch.allowStream !== undefined ? patch.allowStream : current.allowStream,
+      allowArbitrage: patch.allowArbitrage !== undefined ? patch.allowArbitrage : current.allowArbitrage,
+      note: patch.note !== undefined ? patch.note : current.note,
+    };
+    await this.command(['HSET', API_KEYS_HASH, id, JSON.stringify(next)]);
+    return next;
   }
 
   async revokeApiKey(id: string, revokedAt: string): Promise<boolean> {
@@ -187,7 +225,7 @@ export class UpstashRedisStorageAdapter implements StorageAdapter {
     ]);
     return {
       format: 'chand-shod-backup',
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       password,
       apiKeys,
@@ -206,17 +244,7 @@ export class UpstashRedisStorageAdapter implements StorageAdapter {
     if (Array.isArray(bundle.apiKeys)) {
       for (const k of bundle.apiKeys) {
         if (!k?.id || !k?.keyHash) continue;
-        await this.createApiKey({
-          id: k.id,
-          name: k.name || 'Imported Key',
-          prefix: k.prefix || 'csk_...',
-          keyHash: k.keyHash,
-          status: k.status === 'revoked' ? 'revoked' : 'active',
-          createdAt: k.createdAt || new Date().toISOString(),
-          revokedAt: k.revokedAt ?? null,
-          lastUsedAt: k.lastUsedAt ?? null,
-          useCount: Number(k.useCount || 0),
-        });
+        await this.createApiKey(normalizeApiKey(k));
         importedKeys++;
       }
     }

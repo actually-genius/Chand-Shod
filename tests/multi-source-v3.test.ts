@@ -1,0 +1,285 @@
+import { afterEach, describe, expect, test } from 'bun:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createApp } from '../src/router';
+import { createRuntime } from '../src/runtime';
+import { filterOutliersAndMedian } from '../src/services/aggregator';
+import { computeCoinBubbles } from '../src/services/bubble';
+
+const tempDirs: string[] = [];
+
+function makeTempDir(prefix: string): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (dir && fs.existsSync(dir)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+function createMultiSourceMockFetch(): typeof fetch {
+  return (async (input: string | URL | Request) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+
+    if (url.includes('tgju.org/ajax.json')) {
+      return new Response(
+        JSON.stringify({
+          current: {
+            price_dollar_rl: { p: '850,000', d: '5,000', dp: '0.59', dt: 'high', ts: '2026-12-29 12:00:00' },
+            'crypto-tether-irr': { p: '851,000', d: '4,000', dp: '0.47', dt: 'high' },
+            geram18: { p: '64,800,000', d: '200,000', dp: '0.31', dt: 'high' },
+            sekee: { p: '748,000,000', d: '1,000,000', dp: '0.13', dt: 'high' },
+            ons: { p: '2,700.00', d: '10', dp: '0.37', dt: 'high' },
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+
+    if (url.includes('apiv2.nobitex.ir/market/stats')) {
+      return new Response(
+        JSON.stringify({
+          status: 'ok',
+          stats: {
+            'usdt-rls': { latest: '850000', bestBuy: '849500', bestSell: '850500', dayChange: '0.50' },
+            'btc-rls': { latest: '81000000000', dayChange: '2.10' },
+            'btc-usdt': { latest: '95200' },
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+
+    if (url.includes('api.wallex.ir/v1/markets')) {
+      return new Response(
+        JSON.stringify({
+          result: {
+            symbols: {
+              USDTTMN: { baseAsset: 'USDT', quoteAsset: 'TMN', stats: { lastPrice: '85500', '24h_ch': 0.7 } },
+              BTCTMN: { baseAsset: 'BTC', quoteAsset: 'TMN', stats: { lastPrice: '8150000000', '24h_ch': 2.2 } },
+            },
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+
+    if (url.includes('api.tetherland.com/currencies')) {
+      // Inject a wild outlier (999,999 Toman) to confirm MAD outlier filter drops it cleanly.
+      return new Response(
+        JSON.stringify({
+          data: { currencies: { USDT: { price: 999999, diff24d: 0.1 } } },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+
+    if (url.includes('milli.gold')) {
+      return new Response(JSON.stringify({ price18: 6495000 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    if (url.includes('apiv2.nobitex.ir/market/udf/history')) {
+      return new Response(
+        JSON.stringify({
+          s: 'ok',
+          t: [1735000000, 1735003600, 1735007200],
+          o: [840000, 845000, 848000],
+          h: [846000, 850000, 852000],
+          l: [838000, 843000, 847000],
+          c: [845000, 848000, 851000],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+
+    return new Response('Unavailable in mock', { status: 503 });
+  }) as typeof fetch;
+}
+
+describe('Chand Shod? v3.0 Multi-Source Consensus, Quotas, Arbitrage, History & Scalar Docs', () => {
+  test('MAD outlier filter drops corrupted spike quotes and computes accurate median', () => {
+    const { median, inlierMask } = filterOutliersAndMedian([85000, 85100, 85250, 85500, 999999], 15);
+    expect(median).toBe(85175);
+    expect(inlierMask).toEqual([true, true, true, true, false]);
+  });
+
+  test('computes real Iranian Emami coin intrinsic value and bubble from ONS + USD', () => {
+    const bubbles = computeCoinBubbles({
+      ONS: {
+        code: 'ONS',
+        name: 'انس جهانی طلا',
+        name_en: 'Gold Ounce',
+        category: 'gold',
+        subgroup: null,
+        unit: 'usd',
+        toman: null,
+        rial: null,
+        usd: 2700,
+        change: 0,
+        change_percent: 0,
+        direction: '',
+        high: null,
+        low: null,
+        market_time: '',
+        market_time_fa: '',
+        market_time_en: '',
+      },
+      USD: {
+        code: 'USD',
+        name: 'دلار',
+        name_en: 'US Dollar',
+        category: 'fiat',
+        subgroup: null,
+        unit: 'toman',
+        toman: 85000,
+        rial: 850000,
+        usd: null,
+        change: 0,
+        change_percent: 0,
+        direction: '',
+        high: null,
+        low: null,
+        market_time: '',
+        market_time_fa: '',
+        market_time_en: '',
+      },
+      SEKEE: {
+        code: 'SEKEE',
+        name: 'سکه امامی',
+        name_en: 'Emami Coin',
+        category: 'coin',
+        subgroup: null,
+        unit: 'toman',
+        toman: 74800000,
+        rial: 748000000,
+        usd: null,
+        change: 0,
+        change_percent: 0,
+        direction: '',
+        high: null,
+        low: null,
+        market_time: '',
+        market_time_fa: '',
+        market_time_en: '',
+      },
+    });
+    expect(bubbles.length).toBe(1);
+    expect(bubbles[0].code).toBe('SEKEE');
+    // 2700 * 85000 / 31.1034768 * 7.3197 ≈ 54,016,287 Toman intrinsic
+    expect(bubbles[0].intrinsicToman).toBeGreaterThan(53_000_000);
+    expect(bubbles[0].intrinsicToman).toBeLessThan(55_000_000);
+    expect(bubbles[0].bubbleToman).toBeGreaterThan(19_000_000);
+  });
+
+  test('aggregates multiple mocked providers, flags outlier, ranks arbitrage, serves public endpoints & Scalar /docs', async () => {
+    const dataDir = makeTempDir('chandshod-v3-');
+    const runtime = await createRuntime({
+      driver: 'sqlite',
+      dataDir,
+      fetchImpl: createMultiSourceMockFetch(),
+      rateLimitPerMinute: 100,
+      publicRateLimitPerMinute: 50,
+    });
+    const app = createApp(runtime, { serverless: true });
+
+    // Public market endpoint works without any API key
+    const pubRes = await app.request('/api/public/market');
+    expect(pubRes.status).toBe(200);
+    const pubData = (await pubRes.json()) as {
+      rates: Record<string, { toman: number; consensus?: { quotes: Array<{ sourceId: string; isOutlier: boolean }> } }>;
+      arbitrage: Array<{ code: string; buySource: { id: string }; sellSource: { id: string }; spreadToman: number }>;
+      bubbles: Array<{ code: string }>;
+    };
+
+    // USDT median should be 85,100 (median of 85,000 Nobitex, 85,100 TGJU, 85,500 Wallex; 999,999 TetherLand filtered as outlier)
+    expect(pubData.rates.USDT.toman).toBe(85100);
+    const tlQuote = pubData.rates.USDT.consensus?.quotes.find((q) => q.sourceId === 'tetherland');
+    expect(tlQuote?.isOutlier).toBe(true);
+
+    // Arbitrage detects Nobitex (85,000) -> Wallex (85,500)
+    const usdtArb = pubData.arbitrage.find((a) => a.code === 'USDT');
+    expect(usdtArb?.buySource.id).toBe('nobitex');
+    expect(usdtArb?.sellSource.id).toBe('wallex');
+    expect(usdtArb?.spreadToman).toBe(500);
+
+    // Public history proxy normalizes Nobitex UDF Rial -> Toman
+    const histRes = await app.request('/api/public/history/USDT?range=24H');
+    expect(histRes.status).toBe(200);
+    const histJson = (await histRes.json()) as { available: boolean; source: string; points: Array<{ close: number }> };
+    expect(histJson.available).toBe(true);
+    expect(histJson.source).toBe('Nobitex UDF');
+    expect(histJson.points[2].close).toBe(85100);
+
+    // Scalar /docs returns HTML referencing /api/openapi.json, and OpenAPI omits /api/admin & /api/auth
+    const docsRes = await app.request('/docs');
+    expect(docsRes.status).toBe(200);
+    const docsHtml = await docsRes.text();
+    expect(docsHtml).toContain('/api/openapi.json');
+
+    const openapiRes = await app.request('/api/openapi.json');
+    const spec = (await openapiRes.json()) as { paths: Record<string, unknown> };
+    expect('/api/rates' in spec.paths).toBe(true);
+    expect('/api/arbitrage' in spec.paths).toBe(true);
+    expect('/api/stream' in spec.paths).toBe(true);
+    expect('/api/auth/login' in spec.paths).toBe(false);
+    expect('/api/admin/backup' in spec.paths).toBe(false);
+
+    await runtime.close();
+  });
+
+  test('enforces per-key custom rate limits, expiration, and stream/arbitrage permissions', async () => {
+    const dataDir = makeTempDir('chandshod-v3-quotas-');
+    const runtime = await createRuntime({
+      driver: 'sqlite',
+      dataDir,
+      fetchImpl: createMultiSourceMockFetch(),
+      rateLimitPerMinute: 100,
+    });
+    const app = createApp(runtime, { serverless: true });
+
+    // Issue key with custom 1 req/min limit and arbitrage disabled
+    const limitedKey = await runtime.authService.generateApiKey('Strict Client', {
+      rateLimitPerMinute: 1,
+      allowArbitrage: false,
+      allowStream: false,
+    });
+
+    const first = await app.request('/api/rates', { headers: { 'X-API-Key': limitedKey.rawKey } });
+    expect(first.status).toBe(200);
+    expect(first.headers.get('X-RateLimit-Limit')).toBe('1');
+
+    const second = await app.request('/api/rates', { headers: { 'X-API-Key': limitedKey.rawKey } });
+    expect(second.status).toBe(429);
+
+    // Issue key with unlimited quota (0) and no arbitrage/stream access
+    const restrictedPermsKey = await runtime.authService.generateApiKey('No Arb Key', {
+      rateLimitPerMinute: 0,
+      allowArbitrage: false,
+      allowStream: false,
+    });
+    expect(
+      (await app.request('/api/arbitrage', { headers: { 'X-API-Key': restrictedPermsKey.rawKey } })).status,
+    ).toBe(403);
+    expect(
+      (await app.request('/api/stream', { headers: { 'X-API-Key': restrictedPermsKey.rawKey } })).status,
+    ).toBe(403);
+
+    // Expired key must be rejected with 401
+    const expiredKey = await runtime.authService.generateApiKey('Expired Bot', {
+      expiresAt: '2020-01-01T00:00:00.000Z',
+    });
+    expect((await app.request('/api/rates', { headers: { 'X-API-Key': expiredKey.rawKey } })).status).toBe(401);
+
+    await runtime.close();
+  });
+});

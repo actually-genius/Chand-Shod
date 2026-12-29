@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import type {
+  ApiKeyPermissions,
   ApiKeyRecord,
+  ApiKeyUpdatePatch,
   BackupBundle,
   PasswordRecord,
   PublicApiKey,
@@ -10,13 +12,21 @@ import type {
 export const SESSION_COOKIE_NAME = 'chandshod_session';
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
-export interface IssuedApiKey {
+export interface IssuedApiKey extends ApiKeyPermissions {
   id: string;
   name: string;
   prefix: string;
   rawKey: string;
   status: 'active';
   createdAt: string;
+}
+
+export interface CreateApiKeyOptions {
+  rateLimitPerMinute?: number | null;
+  expiresAt?: string | null;
+  allowStream?: boolean;
+  allowArbitrage?: boolean;
+  note?: string | null;
 }
 
 export class AuthService {
@@ -188,13 +198,31 @@ export class AuthService {
       .filter(Boolean);
   }
 
-  async generateApiKey(name: string): Promise<IssuedApiKey> {
+  async generateApiKey(name: string, opts: CreateApiKeyOptions = {}): Promise<IssuedApiKey> {
     const cleanName = (name && String(name).trim()) || 'Unnamed Key';
     const rawKey = `csk_${crypto.randomBytes(24).toString('hex')}`;
     const keyHash = this.sha256Hex(rawKey);
     const prefix = `${rawKey.slice(0, 8)}...${rawKey.slice(-4)}`;
     const id = `key_${crypto.randomBytes(8).toString('hex')}`;
     const createdAt = new Date().toISOString();
+
+    let rateLimitPerMinute: number | null = null;
+    if (opts.rateLimitPerMinute !== undefined && opts.rateLimitPerMinute !== null) {
+      const parsed = Number(opts.rateLimitPerMinute);
+      if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100000) {
+        throw new Error('rateLimitPerMinute must be 0 (unlimited) or between 1 and 100000');
+      }
+      rateLimitPerMinute = Math.floor(parsed);
+    }
+
+    let expiresAt: string | null = null;
+    if (opts.expiresAt) {
+      const parsedDate = new Date(opts.expiresAt);
+      if (Number.isNaN(parsedDate.getTime())) {
+        throw new Error('expiresAt must be a valid ISO timestamp');
+      }
+      expiresAt = parsedDate.toISOString();
+    }
 
     const record: ApiKeyRecord = {
       id,
@@ -206,6 +234,11 @@ export class AuthService {
       revokedAt: null,
       lastUsedAt: null,
       useCount: 0,
+      rateLimitPerMinute,
+      expiresAt,
+      allowStream: opts.allowStream !== false,
+      allowArbitrage: opts.allowArbitrage !== false,
+      note: opts.note ? String(opts.note).trim().slice(0, 240) : null,
     };
 
     await this.storage.createApiKey(record);
@@ -217,6 +250,66 @@ export class AuthService {
       rawKey,
       status: 'active',
       createdAt: record.createdAt,
+      rateLimitPerMinute: record.rateLimitPerMinute,
+      expiresAt: record.expiresAt,
+      allowStream: record.allowStream,
+      allowArbitrage: record.allowArbitrage,
+      note: record.note,
+    };
+  }
+
+  async updateApiKey(id: string, patch: ApiKeyUpdatePatch): Promise<PublicApiKey> {
+    if (id.startsWith('env_')) {
+      throw new Error('Environment API keys must be edited in your API_KEYS environment variable');
+    }
+    const cleanPatch: ApiKeyUpdatePatch = {};
+    if (patch.name !== undefined) {
+      const trimmed = String(patch.name).trim();
+      if (!trimmed) throw new Error('API key name cannot be empty');
+      cleanPatch.name = trimmed;
+    }
+    if (patch.rateLimitPerMinute !== undefined) {
+      if (patch.rateLimitPerMinute === null) {
+        cleanPatch.rateLimitPerMinute = null;
+      } else {
+        const parsed = Number(patch.rateLimitPerMinute);
+        if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100000) {
+          throw new Error('rateLimitPerMinute must be null, 0 (unlimited), or 1..100000');
+        }
+        cleanPatch.rateLimitPerMinute = Math.floor(parsed);
+      }
+    }
+    if (patch.expiresAt !== undefined) {
+      if (!patch.expiresAt) {
+        cleanPatch.expiresAt = null;
+      } else {
+        const d = new Date(patch.expiresAt);
+        if (Number.isNaN(d.getTime())) throw new Error('expiresAt must be a valid ISO timestamp');
+        cleanPatch.expiresAt = d.toISOString();
+      }
+    }
+    if (patch.allowStream !== undefined) cleanPatch.allowStream = Boolean(patch.allowStream);
+    if (patch.allowArbitrage !== undefined) cleanPatch.allowArbitrage = Boolean(patch.allowArbitrage);
+    if (patch.note !== undefined) cleanPatch.note = patch.note ? String(patch.note).trim().slice(0, 240) : null;
+
+    const updated = await this.storage.updateApiKey(id, cleanPatch);
+    if (!updated) throw new Error('API key not found');
+
+    return {
+      id: updated.id,
+      name: updated.name,
+      prefix: updated.prefix,
+      status: updated.status,
+      createdAt: updated.createdAt,
+      revokedAt: updated.revokedAt ?? null,
+      lastUsedAt: updated.lastUsedAt,
+      useCount: updated.useCount || 0,
+      rateLimitPerMinute: updated.rateLimitPerMinute ?? null,
+      expiresAt: updated.expiresAt ?? null,
+      allowStream: updated.allowStream !== false,
+      allowArbitrage: updated.allowArbitrage !== false,
+      note: updated.note ?? null,
+      source: 'database',
     };
   }
 
@@ -231,6 +324,11 @@ export class AuthService {
       revokedAt: k.revokedAt ?? null,
       lastUsedAt: k.lastUsedAt,
       useCount: k.useCount || 0,
+      rateLimitPerMinute: k.rateLimitPerMinute ?? null,
+      expiresAt: k.expiresAt ?? null,
+      allowStream: k.allowStream !== false,
+      allowArbitrage: k.allowArbitrage !== false,
+      note: k.note ?? null,
       source: 'database',
     }));
 
@@ -245,6 +343,11 @@ export class AuthService {
         revokedAt: null,
         lastUsedAt: null,
         useCount: 0,
+        rateLimitPerMinute: null,
+        expiresAt: null,
+        allowStream: true,
+        allowArbitrage: true,
+        note: null,
         source: 'env',
       });
     });
@@ -282,6 +385,9 @@ export class AuthService {
 
     const stored = await this.storage.getApiKeyByHash(candidateHash);
     if (stored && stored.status === 'active') {
+      if (stored.expiresAt && Date.now() > new Date(stored.expiresAt).getTime()) {
+        return null;
+      }
       const storedBuffer = Buffer.from(stored.keyHash, 'hex');
       if (candidateBuffer.length === storedBuffer.length && crypto.timingSafeEqual(candidateBuffer, storedBuffer)) {
         const now = new Date().toISOString();
@@ -295,6 +401,11 @@ export class AuthService {
           revokedAt: stored.revokedAt ?? null,
           lastUsedAt: now,
           useCount: (stored.useCount || 0) + 1,
+          rateLimitPerMinute: stored.rateLimitPerMinute ?? null,
+          expiresAt: stored.expiresAt ?? null,
+          allowStream: stored.allowStream !== false,
+          allowArbitrage: stored.allowArbitrage !== false,
+          note: stored.note ?? null,
           source: 'database',
         };
       }
@@ -314,6 +425,11 @@ export class AuthService {
           revokedAt: null,
           lastUsedAt: new Date().toISOString(),
           useCount: 0,
+          rateLimitPerMinute: null,
+          expiresAt: null,
+          allowStream: true,
+          allowArbitrage: true,
+          note: null,
           source: 'env',
         };
       }
@@ -331,8 +447,8 @@ export class AuthService {
       throw new Error('Invalid backup payload');
     }
     const candidate = bundle as Partial<BackupBundle>;
-    if (candidate.format !== 'chand-shod-backup' || candidate.version !== 2) {
-      throw new Error('Unsupported backup format. Expected chand-shod-backup version 2.');
+    if (candidate.format !== 'chand-shod-backup' || (candidate.version !== 2 && candidate.version !== 3)) {
+      throw new Error('Unsupported backup format. Expected chand-shod-backup version 2 or 3.');
     }
     const result = await this.storage.importBackup(candidate as BackupBundle);
     await this.reloadPassword();
