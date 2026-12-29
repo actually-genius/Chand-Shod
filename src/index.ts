@@ -21,6 +21,21 @@ async function getServerlessRouter() {
 // Vercel auto-detects Hono from package.json + this default export and serves public/** from CDN.
 const app = new Hono();
 
+app.get('/', async (c) => {
+  const localAsset = await serveStaticAsset('/index.html');
+  if (localAsset) return localAsset;
+
+  const assetUrl = new URL('/index.html', c.req.url);
+  const res = await fetch(assetUrl);
+  return new Response(res.body, {
+    status: res.status,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'public, max-age=60',
+    },
+  });
+});
+
 app.all('/api/*', async (c) => {
   const router = await getServerlessRouter();
   return router.fetch(c.req.raw);
