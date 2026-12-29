@@ -10,6 +10,7 @@ dist/
 build/
 out/
 bin/
+public/
 *.exe
 *.exe.config
 *.dll
