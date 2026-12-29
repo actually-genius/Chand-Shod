@@ -1,15 +1,21 @@
 import { RefreshCw, Search, Share2, Star } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { PriceChart } from '@/components/charts/PriceChart';
+import { PriceChart, type ScrubbedChartPoint } from '@/components/charts/PriceChart';
 import { MagneticConverter } from '@/components/crafted/MagneticConverter';
 import { SpringNumberTicker } from '@/components/crafted/SpringNumberTicker';
 import { TactileTimeScrubber } from '@/components/crafted/TactileTimeScrubber';
 import { ShareRateCardModal } from '@/components/ShareRateCardModal';
 import { useApp } from '@/context/AppContext';
-import { formatDelta, formatNumber, getRateInDisplayUnit } from '@/lib/format';
+import {
+  convertTomanToDisplayUnit,
+  formatChartTimestamp,
+  formatDelta,
+  formatNumber,
+  getRateInDisplayUnit,
+} from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { playTactileTick } from '@/lib/tactileAudio';
-import type { AssetCategory, HistoryRange, HistorySeries, ParsedRate } from '@/types/market';
+import type { AssetCategory, DisplayUnit, HistoryRange, HistorySeries, ParsedRate } from '@/types/market';
 
 type CategoryFilter = 'all' | 'pinned' | AssetCategory;
 
@@ -25,6 +31,7 @@ export function MarketStagePage() {
     refreshMarket,
     lang,
     unit,
+    setUnit,
     pinnedCodes,
     togglePin,
     soundEnabled,
@@ -34,8 +41,13 @@ export function MarketStagePage() {
   const [selectedCode, setSelectedCode] = useState<string>(initialSymbol);
   const [range, setRange] = useState<HistoryRange>('7D');
   const [chartMode, setChartMode] = useState<'area' | 'candles'>('area');
+  const [chartScaleMode, setChartScaleMode] = useState<'linear' | 'log'>('linear');
+  const [chartSource, setChartSource] = useState<string>('auto');
   const [history, setHistory] = useState<HistorySeries | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyRetryNonce, setHistoryRetryNonce] = useState(0);
+  const [scrubPoint, setScrubPoint] = useState<ScrubbedChartPoint | null>(null);
   const [category, setCategory] = useState<CategoryFilter>('all');
   const [query, setQuery] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
@@ -60,16 +72,33 @@ export function MarketStagePage() {
   const activeSymbol = activeRate?.code ?? selectedCode;
 
   useEffect(() => {
+    setChartSource('auto');
+    setScrubPoint(null);
+  }, [activeSymbol]);
+
+  useEffect(() => {
     if (!activeSymbol) return;
     let cancelled = false;
     setHistoryLoading(true);
-    fetch(`/api/public/history/${encodeURIComponent(activeSymbol)}?range=${range}`)
-      .then((res) => res.json())
+    setHistoryError(null);
+    const params = new URLSearchParams({ range });
+    if (chartSource !== 'auto') params.set('source', chartSource);
+    fetch(`/api/public/history/${encodeURIComponent(activeSymbol)}?${params.toString()}`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return (await res.json()) as HistorySeries;
+      })
       .then((data: HistorySeries) => {
-        if (!cancelled) setHistory(data);
+        if (!cancelled) {
+          setHistory(data);
+          setHistoryError(data.available ? null : (data.reason ?? null));
+        }
       })
       .catch(() => {
-        if (!cancelled) setHistory(null);
+        if (!cancelled) {
+          setHistory(null);
+          setHistoryError(t(lang, 'chartUnavailable', { symbol: activeSymbol, range }));
+        }
       })
       .finally(() => {
         if (!cancelled) setHistoryLoading(false);
@@ -77,7 +106,7 @@ export function MarketStagePage() {
     return () => {
       cancelled = true;
     };
-  }, [activeSymbol, range]);
+  }, [activeSymbol, range, chartSource, historyRetryNonce, lang]);
 
   const sortedWatchlist = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -115,6 +144,54 @@ export function MarketStagePage() {
     }
   };
 
+  const activeDisplay = getRateInDisplayUnit(activeRate ?? undefined, unit, usdToman);
+  const activeDelta = formatDelta(scrubPoint ? scrubPoint.deltaPercent : activeRate?.change_percent, lang);
+  const heroPriceValue = scrubPoint ? scrubPoint.value : activeDisplay.value;
+  const heroPriceDecimals =
+    activeRate?.unit === 'usd' || unit === 'usd'
+      ? heroPriceValue !== null && heroPriceValue >= 100
+        ? 2
+        : 4
+      : activeDisplay.decimals;
+  const consensus = activeRate?.consensus;
+  const activeQuotes = (consensus?.quotes ?? []).filter((q) => q.toman !== null || q.usd !== null);
+  const inlierQuotes = activeQuotes.filter((q) => !q.isOutlier);
+  const minVal = consensus?.minToman ?? activeRate?.min_toman ?? null;
+  const maxVal = consensus?.maxToman ?? activeRate?.max_toman ?? null;
+  const hasRealRange = minVal !== null && maxVal !== null && minVal !== maxVal;
+  const minDisplay = convertTomanToDisplayUnit(minVal, unit, usdToman);
+  const maxDisplay = convertTomanToDisplayUnit(maxVal, unit, usdToman);
+
+  const effectiveChartUnit: DisplayUnit = activeRate?.unit === 'usd' ? 'usd' : unit;
+  const chartScale =
+    history?.unit === 'toman'
+      ? unit === 'rial'
+        ? 10
+        : unit === 'usd' && usdToman
+          ? 1 / usdToman
+          : 1
+      : 1;
+  const hasCandles = Boolean(history?.points?.some((p) => p.open !== undefined && p.high !== undefined));
+
+  const periodStats = useMemo(() => {
+    if (!history?.available || !history.points?.length) return null;
+    let hi = -Infinity;
+    let lo = Infinity;
+    for (const p of history.points) {
+      const h = (p.high ?? p.close) * chartScale;
+      const l = (p.low ?? p.close) * chartScale;
+      if (h > hi) hi = h;
+      if (l < lo) lo = l;
+    }
+    if (!Number.isFinite(hi) || !Number.isFinite(lo) || hi <= 0 || lo <= 0) return null;
+    const latest = history.points[history.points.length - 1].close * chartScale;
+    const hiDiff = latest > 0 ? ((hi - latest) / latest) * 100 : 0;
+    const loDiff = latest > 0 ? ((lo - latest) / latest) * 100 : 0;
+    return { hi, lo, hiDiff, loDiff };
+  }, [history, chartScale]);
+
+  const historySources = history?.availableSources ?? [];
+
   if (loading && !market) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 text-center space-y-3" role="status" aria-live="polite">
@@ -141,24 +218,6 @@ export function MarketStagePage() {
       </div>
     );
   }
-
-  const activeDisplay = getRateInDisplayUnit(activeRate ?? undefined, unit, usdToman);
-  const activeDelta = formatDelta(activeRate?.change_percent, lang);
-  const consensus = activeRate?.consensus;
-  const activeQuotes = (consensus?.quotes ?? []).filter((q) => q.toman !== null || q.usd !== null);
-  const inlierQuotes = activeQuotes.filter((q) => !q.isOutlier);
-  const minVal = consensus?.minToman ?? activeRate?.min_toman ?? null;
-  const maxVal = consensus?.maxToman ?? activeRate?.max_toman ?? null;
-  const hasRealRange = minVal !== null && maxVal !== null && minVal !== maxVal;
-  const chartScale =
-    history?.unit === 'toman'
-      ? unit === 'rial'
-        ? 10
-        : unit === 'usd' && usdToman
-          ? 1 / usdToman
-          : 1
-      : 1;
-  const hasCandles = Boolean(history?.points?.some((p) => p.open !== undefined && p.high !== undefined));
 
   const categories: Array<{ id: CategoryFilter; label: string }> = [
     { id: 'all', label: t(lang, 'catAll') },
@@ -205,98 +264,247 @@ export function MarketStagePage() {
               </button>
             </div>
 
-            {/* Row 2: Fluid Hero Consensus Price + Delta */}
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
-              <div className="hero-price-fluid font-bold tracking-tight text-[var(--text-primary)] break-all">
-                <SpringNumberTicker
-                  value={activeDisplay.value}
-                  lang={lang}
-                  decimals={activeDisplay.decimals}
-                />{' '}
-                <span className="text-sm sm:text-base font-normal text-[var(--text-secondary)]">
-                  {lang === 'fa' ? activeDisplay.suffixFa : activeDisplay.suffixEn}
+            {/* Row 2: Fluid Hero Consensus Price + Delta + Inline Unit Switcher */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5 min-w-0">
+                <div className="hero-price-fluid font-bold tracking-tight text-[var(--text-primary)] break-all">
+                  <SpringNumberTicker
+                    value={heroPriceValue}
+                    lang={lang}
+                    decimals={heroPriceDecimals}
+                  />{' '}
+                  <span className="text-sm sm:text-base font-normal text-[var(--text-secondary)]">
+                    {lang === 'fa' ? activeDisplay.suffixFa : activeDisplay.suffixEn}
+                  </span>
+                </div>
+
+                <span
+                  className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-mono-tabular font-semibold shrink-0"
+                  style={{
+                    backgroundColor:
+                      activeDelta.direction === 'down'
+                        ? 'var(--down-soft)'
+                        : activeDelta.direction === 'up'
+                          ? 'var(--up-soft)'
+                          : 'var(--bg-elevated)',
+                    color:
+                      activeDelta.direction === 'down'
+                        ? 'var(--down)'
+                        : activeDelta.direction === 'up'
+                          ? 'var(--up)'
+                          : 'var(--text-secondary)',
+                  }}
+                >
+                  {activeDelta.label}
                 </span>
-              </div>
 
-              <span
-                className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-mono-tabular font-semibold shrink-0"
-                style={{
-                  backgroundColor:
-                    activeDelta.direction === 'down'
-                      ? 'var(--down-soft)'
-                      : activeDelta.direction === 'up'
-                        ? 'var(--up-soft)'
-                        : 'var(--bg-elevated)',
-                  color:
-                    activeDelta.direction === 'down'
-                      ? 'var(--down)'
-                      : activeDelta.direction === 'up'
-                        ? 'var(--up)'
-                        : 'var(--text-secondary)',
-                }}
-              >
-                {activeDelta.label}
-              </span>
-            </div>
-
-            {/* Row 3: Compact Range Stats + Chart Mode Switch */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-[var(--text-secondary)] font-mono-tabular">
-                {hasRealRange && (
-                  <span>
-                    {t(lang, 'lowestSource')}:{' '}
-                    <strong className="text-[var(--text-primary)]">
-                      {formatNumber(unit === 'rial' ? minVal! * 10 : minVal!, lang)}
-                    </strong>
+                {scrubPoint && (
+                  <span className="text-xs font-mono-tabular text-[var(--text-secondary)] shrink-0">
+                    {formatChartTimestamp(scrubPoint.time, range, lang, 'detail')}
                   </span>
-                )}
-                {hasRealRange && (
-                  <span>
-                    {t(lang, 'highestSource')}:{' '}
-                    <strong className="text-[var(--text-primary)]">
-                      {formatNumber(unit === 'rial' ? maxVal! * 10 : maxVal!, lang)}
-                    </strong>
-                  </span>
-                )}
-                {consensus && consensus.spreadPercent > 0 && (
-                  <span>
-                    {t(lang, 'marketSpread')}:{' '}
-                    <strong className="text-[var(--accent)]">
-                      {formatNumber(consensus.spreadPercent, lang, 2)}%
-                    </strong>
-                  </span>
-                )}
-                {history?.source && (
-                  <span>{t(lang, 'chartSourceLabel', { source: history.source })}</span>
                 )}
               </div>
 
-              {hasCandles && (
-                <div className="inline-flex p-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setChartMode('area')}
-                    className="min-h-[34px] px-2.5 rounded-md font-medium"
-                    style={{
-                      backgroundColor: chartMode === 'area' ? 'var(--bg-elevated)' : 'transparent',
-                      color: chartMode === 'area' ? 'var(--accent)' : 'var(--text-secondary)',
-                    }}
-                  >
-                    {t(lang, 'chartArea')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setChartMode('candles')}
-                    className="min-h-[34px] px-2.5 rounded-md font-medium"
-                    style={{
-                      backgroundColor: chartMode === 'candles' ? 'var(--bg-elevated)' : 'transparent',
-                      color: chartMode === 'candles' ? 'var(--accent)' : 'var(--text-secondary)',
-                    }}
-                  >
-                    {t(lang, 'chartCandles')}
-                  </button>
+              {activeRate?.unit !== 'usd' && (
+                <div
+                  role="group"
+                  aria-label="Display currency unit"
+                  className="inline-flex p-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[11px] shrink-0"
+                >
+                  {(['toman', 'rial', 'usd'] as DisplayUnit[]).map((u) => {
+                    const active = unit === u;
+                    const label =
+                      u === 'toman' ? t(lang, 'unitToman') : u === 'rial' ? t(lang, 'unitRial') : t(lang, 'unitUsd');
+                    return (
+                      <button
+                        key={u}
+                        type="button"
+                        onClick={() => {
+                          setUnit(u);
+                          playTactileTick(soundEnabled, 'tick');
+                        }}
+                        aria-pressed={active}
+                        className="min-h-[32px] px-2.5 rounded-md font-semibold transition-colors"
+                        style={{
+                          backgroundColor: active ? 'var(--bg-elevated)' : 'transparent',
+                          color: active ? 'var(--accent)' : 'var(--text-secondary)',
+                        }}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
+            </div>
+
+            {/* Row 3: Period High/Low + Source Range Stats */}
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-[var(--text-secondary)] font-mono-tabular pt-0.5">
+              {periodStats && (
+                <span>
+                  {t(lang, 'chartPeriodHigh')}:{' '}
+                  <strong className="text-[var(--text-primary)]">
+                    {formatNumber(periodStats.hi, lang, heroPriceDecimals)}
+                  </strong>
+                </span>
+              )}
+              {periodStats && (
+                <span>
+                  {t(lang, 'chartPeriodLow')}:{' '}
+                  <strong className="text-[var(--text-primary)]">
+                    {formatNumber(periodStats.lo, lang, heroPriceDecimals)}
+                  </strong>
+                </span>
+              )}
+              {hasRealRange && minDisplay.value !== null && (
+                <span>
+                  {t(lang, 'lowestSource')}:{' '}
+                  <strong className="text-[var(--text-primary)]">
+                    {formatNumber(minDisplay.value, lang, minDisplay.decimals)}
+                  </strong>
+                </span>
+              )}
+              {hasRealRange && maxDisplay.value !== null && (
+                <span>
+                  {t(lang, 'highestSource')}:{' '}
+                  <strong className="text-[var(--text-primary)]">
+                    {formatNumber(maxDisplay.value, lang, maxDisplay.decimals)}
+                  </strong>
+                </span>
+              )}
+              {consensus && consensus.spreadPercent > 0 && (
+                <span>
+                  {t(lang, 'marketSpread')}:{' '}
+                  <strong className="text-[var(--accent)]">
+                    {formatNumber(consensus.spreadPercent, lang, 2)}%
+                  </strong>
+                </span>
+              )}
+            </div>
+
+            {/* Row 4: Per-source chart selector + Mode (Line/Candles) + Scale (Lin/Log) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                {historySources.length > 1 ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChartSource('auto');
+                        playTactileTick(soundEnabled, 'tick');
+                      }}
+                      className="min-h-[30px] px-2.5 rounded-lg border text-[11px] font-medium transition-colors shrink-0"
+                      style={{
+                        borderColor: chartSource === 'auto' ? 'var(--accent)' : 'var(--border-subtle)',
+                        backgroundColor: chartSource === 'auto' ? 'var(--accent-soft)' : 'var(--bg-canvas)',
+                        color: chartSource === 'auto' ? 'var(--accent)' : 'var(--text-secondary)',
+                      }}
+                    >
+                      {t(lang, 'chartSourceAuto')}
+                    </button>
+                    {historySources.map((src) => {
+                      const active = chartSource === src.id || (chartSource === 'auto' && history?.sourceId === src.id);
+                      const explicitlySelected = chartSource === src.id;
+                      return (
+                        <button
+                          key={src.id}
+                          type="button"
+                          onClick={() => {
+                            setChartSource(src.id);
+                            playTactileTick(soundEnabled, 'tick');
+                          }}
+                          className="min-h-[30px] px-2.5 rounded-lg border text-[11px] font-medium transition-colors shrink-0"
+                          style={{
+                            borderColor: explicitlySelected ? 'var(--accent)' : 'var(--border-subtle)',
+                            backgroundColor: explicitlySelected
+                              ? 'var(--accent-soft)'
+                              : active
+                                ? 'var(--bg-elevated)'
+                                : 'var(--bg-canvas)',
+                            color: explicitlySelected
+                              ? 'var(--accent)'
+                              : active
+                                ? 'var(--text-primary)'
+                                : 'var(--text-secondary)',
+                          }}
+                        >
+                          {lang === 'fa' ? src.labelFa : src.label}
+                        </button>
+                      );
+                    })}
+                  </>
+                ) : history?.source ? (
+                  <span className="text-[11px] text-[var(--text-secondary)]">
+                    {t(lang, 'chartSourceLabel', { source: history.source })}
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                {hasCandles && (
+                  <div className="inline-flex p-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChartMode('area');
+                        playTactileTick(soundEnabled, 'tick');
+                      }}
+                      className="min-h-[30px] px-2.5 rounded-md font-medium"
+                      style={{
+                        backgroundColor: chartMode === 'area' ? 'var(--bg-elevated)' : 'transparent',
+                        color: chartMode === 'area' ? 'var(--accent)' : 'var(--text-secondary)',
+                      }}
+                    >
+                      {t(lang, 'chartArea')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChartMode('candles');
+                        playTactileTick(soundEnabled, 'tick');
+                      }}
+                      className="min-h-[30px] px-2.5 rounded-md font-medium"
+                      style={{
+                        backgroundColor: chartMode === 'candles' ? 'var(--bg-elevated)' : 'transparent',
+                        color: chartMode === 'candles' ? 'var(--accent)' : 'var(--text-secondary)',
+                      }}
+                    >
+                      {t(lang, 'chartCandles')}
+                    </button>
+                  </div>
+                )}
+
+                <div className="inline-flex p-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChartScaleMode('linear');
+                      playTactileTick(soundEnabled, 'tick');
+                    }}
+                    className="min-h-[30px] px-2 rounded-md font-medium"
+                    style={{
+                      backgroundColor: chartScaleMode === 'linear' ? 'var(--bg-elevated)' : 'transparent',
+                      color: chartScaleMode === 'linear' ? 'var(--accent)' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {t(lang, 'chartLinear')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChartScaleMode('log');
+                      playTactileTick(soundEnabled, 'tick');
+                    }}
+                    className="min-h-[30px] px-2 rounded-md font-medium"
+                    style={{
+                      backgroundColor: chartScaleMode === 'log' ? 'var(--bg-elevated)' : 'transparent',
+                      color: chartScaleMode === 'log' ? 'var(--accent)' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {t(lang, 'chartLog')}
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -304,9 +512,14 @@ export function MarketStagePage() {
             symbol={activeSymbol}
             range={range}
             mode={chartMode}
+            scale={chartScaleMode}
+            displayUnit={effectiveChartUnit}
             series={history}
             loading={historyLoading}
+            error={historyError}
             scaleFactor={chartScale}
+            onRetry={() => setHistoryRetryNonce((n) => n + 1)}
+            onScrub={setScrubPoint}
           />
 
           <TactileTimeScrubber value={range} onChange={setRange} />
@@ -340,14 +553,14 @@ export function MarketStagePage() {
             ) : (
               <div className="space-y-3 overflow-y-auto max-h-[320px] pe-1">
                 {activeQuotes.map((q) => {
-                  const val =
+                  const quoteConverted =
                     activeRate?.unit === 'usd'
-                      ? q.usd
-                      : q.toman !== null
-                        ? unit === 'rial'
-                          ? q.toman * 10
-                          : q.toman
-                        : q.usd;
+                      ? { value: q.usd, decimals: q.usd !== null && q.usd >= 100 ? 2 : 4 }
+                      : unit === 'usd' && q.usd !== null
+                        ? { value: q.usd, decimals: q.usd >= 100 ? 2 : 4 }
+                        : q.toman !== null
+                          ? convertTomanToDisplayUnit(q.toman, unit, usdToman)
+                          : { value: q.usd, decimals: 2 };
                   const rangeMin =
                     activeRate?.unit === 'usd'
                       ? Math.min(...inlierQuotes.map((x) => x.usd ?? Infinity))
@@ -365,7 +578,7 @@ export function MarketStagePage() {
                   const devPrefix = q.deviationPercent > 0 ? '+' : '';
 
                   return (
-                    <div key={q.sourceId} className="space-y-1">
+                    <div key={q.sourceId} className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2 text-xs">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <span className="font-medium text-[var(--text-primary)] truncate">
@@ -382,7 +595,8 @@ export function MarketStagePage() {
                         </div>
                         <div className="flex items-center gap-2 font-mono-tabular shrink-0">
                           <span className="font-semibold text-[var(--text-primary)]">
-                            {formatNumber(val, lang, activeRate?.unit === 'usd' ? 2 : 0)}
+                            {effectiveChartUnit === 'usd' && quoteConverted.value !== null ? '$' : ''}
+                            {formatNumber(quoteConverted.value, lang, quoteConverted.decimals)}
                           </span>
                           <span
                             className="w-13 text-end text-[11px]"
@@ -402,12 +616,12 @@ export function MarketStagePage() {
                         </div>
                       </div>
 
-                      <div className="relative h-1.5 rounded-full bg-[var(--bg-elevated)]" aria-hidden="true">
+                      <div className="relative h-2.5 flex items-center" aria-hidden="true">
+                        <div className="w-full h-1.5 rounded-full bg-[var(--bg-elevated)]" />
                         <span
-                          className="absolute top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full"
+                          className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full ring-2 ring-[var(--bg-surface)]"
                           style={{
                             left: `${positionPct}%`,
-                            transform: 'translate(-50%, -50%)',
                             backgroundColor: q.isOutlier ? 'var(--down)' : 'var(--accent)',
                           }}
                         />

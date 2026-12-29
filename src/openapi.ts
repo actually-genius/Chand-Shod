@@ -220,7 +220,13 @@ export function buildOpenApiSpec(serverUrl = 'http://localhost:1718') {
             {
               name: 'range',
               in: 'query',
-              schema: { type: 'string', enum: ['24H', '7D', '30D', '1Y'], default: '7D' },
+              schema: { type: 'string', enum: ['24H', '7D', '1M', '6M', '1Y', 'ALL'], default: '7D' },
+            },
+            {
+              name: 'source',
+              in: 'query',
+              schema: { type: 'string', enum: ['auto', 'nobitex', 'tgju', 'coingecko', 'frankfurter'], default: 'auto' },
+              description: 'Optional upstream chart provider',
             },
           ],
           responses: {

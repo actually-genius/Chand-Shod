@@ -1,6 +1,6 @@
 import { ArrowUpDown } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/context/AppContext';
 import { formatNumber } from '@/lib/format';
 import { t } from '@/lib/i18n';
@@ -15,11 +15,28 @@ interface MagneticConverterProps {
 const PINNED_CONVERT_OPTIONS = ['USD', 'USDT', 'EUR', 'GBP', 'AED', 'BTC', 'ETH', 'TON', 'GERAM18', 'SEKEE', 'TOMAN', 'RIAL'];
 
 export function MagneticConverter({ rates, defaultFrom = 'USD' }: MagneticConverterProps) {
-  const { lang, soundEnabled } = useApp();
+  const { lang, unit, soundEnabled } = useApp();
+  const unitCode = unit === 'rial' ? 'RIAL' : unit === 'usd' ? 'USD' : 'TOMAN';
   const [amountStr, setAmountStr] = useState('100');
   const [fromCode, setFromCode] = useState(defaultFrom);
-  const [toCode, setToCode] = useState('TOMAN');
+  const [toCode, setToCode] = useState(defaultFrom === unitCode ? 'TOMAN' : unitCode);
   const [swapSpin, setSwapSpin] = useState(0);
+
+  // Sync converter target currency when the global Toman/Rial/USD display unit changes.
+  useEffect(() => {
+    setToCode((prev) => {
+      if (prev === 'TOMAN' || prev === 'RIAL' || prev === 'USD') {
+        return fromCode === unitCode ? (unitCode === 'TOMAN' ? 'USD' : 'TOMAN') : unitCode;
+      }
+      return prev;
+    });
+  }, [unitCode, fromCode]);
+
+  // Sync converter source when the user clicks a different asset on the Market Stage.
+  useEffect(() => {
+    setFromCode(defaultFrom);
+    setToCode((prev) => (prev === defaultFrom ? (defaultFrom === 'TOMAN' ? 'USD' : 'TOMAN') : prev));
+  }, [defaultFrom]);
 
   const options = useMemo(() => {
     const allCodes = Object.keys(rates);

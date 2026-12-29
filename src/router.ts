@@ -44,8 +44,8 @@ const DIRECTION_A_SCALAR_CSS = `
     --scalar-border-color: #e2dfd7;
   }
   :root {
-    --scalar-font: 'Outfit', system-ui, -apple-system, sans-serif;
-    --scalar-font-code: 'JetBrains Mono', ui-monospace, monospace;
+    --scalar-font: 'Outfit', 'Vazirmatn', system-ui, -apple-system, sans-serif;
+    --scalar-font-code: 'JetBrains Mono', 'Vazirmatn', ui-monospace, monospace;
   }
 `;
 
@@ -347,7 +347,8 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
       }
       const symbol = c.req.param('symbol');
       const range = c.req.query('range');
-      const series = await runtime.scraperService.getHistory(symbol, range);
+      const source = c.req.query('source');
+      const series = await runtime.scraperService.getHistory(symbol, range, source);
       c.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
       return c.json({ success: true, ...series });
     } catch (err) {
@@ -535,7 +536,8 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
       }
       const symbol = c.req.param('symbol');
       const range = c.req.query('range');
-      const series = await runtime.scraperService.getHistory(symbol, range);
+      const source = c.req.query('source');
+      const series = await runtime.scraperService.getHistory(symbol, range, source);
       return c.json({ success: true, ...series });
     } catch (err) {
       return c.json({ success: false, error: (err as Error).message }, 500);

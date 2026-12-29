@@ -665,8 +665,8 @@ export class ScraperService extends EventEmitter {
     return this.aggregator.resetCircuit(providerId);
   }
 
-  async getHistory(symbol: string, range?: string): Promise<HistorySeriesResponse> {
-    return this.historyProxy.getHistory(symbol, range, this.lastRates);
+  async getHistory(symbol: string, range?: string, source?: string): Promise<HistorySeriesResponse> {
+    return this.historyProxy.getHistory(symbol, range, this.lastRates, source);
   }
 
   getMarketBundle() {

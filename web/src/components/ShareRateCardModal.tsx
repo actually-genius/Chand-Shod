@@ -52,7 +52,7 @@ export function ShareRateCardModal({ open, onClose, rate, updatedTehran }: Share
 
     // Header
     ctx.fillStyle = '#EAB308';
-    ctx.font = 'bold 26px Outfit, system-ui, sans-serif';
+    ctx.font = 'bold 26px Outfit, Vazirmatn, system-ui, sans-serif';
     ctx.fillText('Chand Shod?', 72, 92);
 
     ctx.fillStyle = '#9CA3AF';
@@ -61,7 +61,7 @@ export function ShareRateCardModal({ open, onClose, rate, updatedTehran }: Share
 
     // Asset title
     ctx.fillStyle = '#F4F4F6';
-    ctx.font = 'bold 34px Outfit, system-ui, sans-serif';
+    ctx.font = 'bold 34px Outfit, Vazirmatn, system-ui, sans-serif';
     ctx.fillText(`${rate.code} · ${rate.name_en}`, 72, 165);
 
     // Main median price
@@ -82,7 +82,7 @@ export function ShareRateCardModal({ open, onClose, rate, updatedTehran }: Share
         ? `Median of ${srcCount} sources · Range ${rate.consensus.minToman.toLocaleString('en-US')} to ${rate.consensus.maxToman.toLocaleString('en-US')} (${rate.consensus.spreadPercent}%)`
         : `From ${srcCount} active source(s)`;
     ctx.fillStyle = '#9CA3AF';
-    ctx.font = '18px Outfit, system-ui, sans-serif';
+    ctx.font = '18px Outfit, Vazirmatn, system-ui, sans-serif';
     ctx.fillText(spreadText, 220, 293);
 
     // Top 4 individual source rows
@@ -96,7 +96,7 @@ export function ShareRateCardModal({ open, onClose, rate, updatedTehran }: Share
     topQuotes.forEach((q, idx) => {
       const y = 372 + idx * 32;
       ctx.fillStyle = '#9CA3AF';
-      ctx.font = '18px Outfit, system-ui, sans-serif';
+      ctx.font = '18px Outfit, Vazirmatn, system-ui, sans-serif';
       ctx.fillText(q.sourceName, 72, y);
 
       ctx.fillStyle = '#F4F4F6';

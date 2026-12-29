@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: 'Outfit', 'Vazirmatn', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Vazirmatn', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
 :root,
 [data-theme="dark"] {
   --bg-canvas: #0a0a0c;
@@ -51,11 +56,18 @@
   html {
     background-color: var(--bg-canvas);
     color: var(--text-primary);
-    font-family: 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'Outfit', 'Vazirmatn', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     -webkit-font-smoothing: antialiased;
     scroll-behavior: smooth;
     scroll-padding-top: 72px;
     scroll-padding-bottom: 112px;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
   }
 
   input,
@@ -64,7 +76,8 @@
     scroll-margin-bottom: 132px;
   }
 
-  html[lang="fa"] {
+  html[lang="fa"],
+  html[lang="fa"] body {
     font-family: 'Vazirmatn', 'Outfit', system-ui, sans-serif;
   }
 
@@ -106,7 +119,12 @@
 }
 
 .font-mono-tabular {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: 'JetBrains Mono', 'Vazirmatn', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+html[lang="fa"] .font-mono-tabular {
+  font-family: 'Vazirmatn', 'JetBrains Mono', ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
 }
 

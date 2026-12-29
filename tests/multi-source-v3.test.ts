@@ -6,6 +6,8 @@ import { createApp } from '../src/router';
 import { createRuntime } from '../src/runtime';
 import { filterOutliersAndMedian } from '../src/services/aggregator';
 import { computeCoinBubbles } from '../src/services/bubble';
+import { HistoryProxyService, parseHistoryRange } from '../src/services/history';
+import type { ParsedRate } from '../src/types';
 
 const tempDirs: string[] = [];
 
@@ -212,12 +214,20 @@ describe('Chand Shod? v3.0 Multi-Source Consensus, Quotas, Arbitrage, History & 
     expect(usdtArb?.sellSource.id).toBe('wallex');
     expect(usdtArb?.spreadToman).toBe(500);
 
-    // Public history proxy normalizes Nobitex UDF Rial -> Toman
+    // Public history proxy normalizes Nobitex UDF and exposes availableSources
     const histRes = await app.request('/api/public/history/USDT?range=24H');
     expect(histRes.status).toBe(200);
-    const histJson = (await histRes.json()) as { available: boolean; source: string; points: Array<{ close: number }> };
+    const histJson = (await histRes.json()) as {
+      available: boolean;
+      source: string;
+      sourceId: string;
+      availableSources: Array<{ id: string }>;
+      points: Array<{ close: number }>;
+    };
     expect(histJson.available).toBe(true);
-    expect(histJson.source).toBe('Nobitex UDF');
+    expect(histJson.source).toBe('Nobitex');
+    expect(histJson.sourceId).toBe('nobitex');
+    expect(histJson.availableSources.some((s) => s.id === 'nobitex')).toBe(true);
     expect(histJson.points[2].close).toBe(85100);
 
     // Scalar /docs returns HTML referencing /api/openapi.json, and OpenAPI omits /api/admin & /api/auth
@@ -281,5 +291,62 @@ describe('Chand Shod? v3.0 Multi-Source Consensus, Quotas, Arbitrage, History & 
     expect((await app.request('/api/rates', { headers: { 'X-API-Key': expiredKey.rawKey } })).status).toBe(401);
 
     await runtime.close();
+  });
+
+  test('preserves Nobitex UDF Toman values without 10x shrink and supports 6 ranges + source filtering', async () => {
+    expect(parseHistoryRange('24H')).toBe('24H');
+    expect(parseHistoryRange('7D')).toBe('7D');
+    expect(parseHistoryRange('30D')).toBe('1M');
+    expect(parseHistoryRange('1M')).toBe('1M');
+    expect(parseHistoryRange('6M')).toBe('6M');
+    expect(parseHistoryRange('1Y')).toBe('1Y');
+    expect(parseHistoryRange('ALL')).toBe('ALL');
+
+    const mockFetch = (async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('apiv2.nobitex.ir/market/udf/history')) {
+        return new Response(
+          JSON.stringify({
+            s: 'ok',
+            t: [1798500000, 1798510000],
+            o: [14200000000, 14300000000],
+            h: [14350000000, 14400000000],
+            l: [14150000000, 14250000000],
+            c: [14300000000, 14364500015],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes('api.coingecko.com/api/v3/coins/bitcoin/market_chart')) {
+        return new Response(
+          JSON.stringify({
+            prices: [
+              [1798500000000, 49000],
+              [1798510000000, 49500],
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('not found', { status: 404 });
+    }) as typeof fetch;
+
+    const historyService = new HistoryProxyService(mockFetch);
+    const mockRates = {
+      USD: { code: 'USD', toman: 290700 } as ParsedRate,
+      BTC: { code: 'BTC', toman: 14250000000 } as ParsedRate,
+    };
+
+    const nobitexSeries = await historyService.getHistory('BTC', '7D', mockRates, 'nobitex');
+    expect(nobitexSeries.available).toBe(true);
+    expect(nobitexSeries.sourceId).toBe('nobitex');
+    expect(nobitexSeries.points[1].close).toBe(14364500015);
+    expect(nobitexSeries.availableSources.map((s) => s.id)).toContain('coingecko');
+
+    const cgSeries = await historyService.getHistory('BTC', '6M', mockRates, 'coingecko');
+    expect(cgSeries.available).toBe(true);
+    expect(cgSeries.sourceId).toBe('coingecko');
+    expect(cgSeries.range).toBe('6M');
+    expect(cgSeries.points[1].close).toBe(Math.round(49500 * 290700));
   });
 });

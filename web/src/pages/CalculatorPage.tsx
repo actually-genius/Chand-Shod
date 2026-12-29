@@ -1,14 +1,15 @@
 import { MagneticConverter } from '@/components/crafted/MagneticConverter';
 import { useApp } from '@/context/AppContext';
-import { formatNumber } from '@/lib/format';
+import { convertTomanToDisplayUnit, formatNumber } from '@/lib/format';
 import { t } from '@/lib/i18n';
 
 export function CalculatorPage() {
   const { market, lang, unit, navigate } = useApp();
   const bubbles = market?.bubbles ?? [];
   const rates = market?.rates ?? {};
-  const mult = unit === 'rial' ? 10 : 1;
-  const unitLabel = unit === 'rial' ? t(lang, 'unitRial') : t(lang, 'unitToman');
+  const usdToman = rates.USD?.toman ?? rates.USDT?.toman ?? null;
+  const unitLabel =
+    unit === 'rial' ? t(lang, 'unitRial') : unit === 'usd' ? t(lang, 'unitUsd') : t(lang, 'unitToman');
 
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 lg:py-8 space-y-6 sm:space-y-8">
@@ -55,28 +56,37 @@ export function CalculatorPage() {
 
                   {/* Mobile 2-col + full-width bubble callout -> Desktop 3-col */}
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 text-xs">
-                    <div className="p-2.5 sm:p-0 rounded-xl sm:rounded-none bg-[var(--bg-canvas)] sm:bg-transparent border sm:border-0 border-[var(--border-subtle)] min-w-0">
-                      <span className="block text-[var(--text-secondary)] mb-0.5">{t(lang, 'intrinsicValue')}</span>
-                      <strong className="font-mono-tabular text-xs sm:text-sm text-[var(--text-primary)] block truncate">
-                        {formatNumber(b.intrinsicToman * mult, lang)} {unitLabel}
-                      </strong>
-                    </div>
-                    <div className="p-2.5 sm:p-0 rounded-xl sm:rounded-none bg-[var(--bg-canvas)] sm:bg-transparent border sm:border-0 border-[var(--border-subtle)] min-w-0">
-                      <span className="block text-[var(--text-secondary)] mb-0.5">{t(lang, 'marketPrice')}</span>
-                      <strong className="font-mono-tabular text-xs sm:text-sm text-[var(--text-primary)] block truncate">
-                        {formatNumber(b.marketToman * mult, lang)} {unitLabel}
-                      </strong>
-                    </div>
-                    <div className="col-span-2 sm:col-span-1 p-2.5 sm:p-0 rounded-xl sm:rounded-none bg-[var(--bg-canvas)] sm:bg-transparent border sm:border-0 border-[var(--border-subtle)] flex sm:block items-center justify-between gap-2 min-w-0">
-                      <span className="block text-[var(--text-secondary)] sm:mb-0.5">{t(lang, 'bubbleAmount')}</span>
-                      <strong
-                        className="font-mono-tabular text-xs sm:text-sm"
-                        style={{ color: positiveBubble ? 'var(--accent)' : 'var(--up)' }}
-                      >
-                        {positiveBubble ? '+' : ''}
-                        {formatNumber(b.bubblePercent, lang, 2)}% ({formatNumber(b.bubbleToman * mult, lang)})
-                      </strong>
-                    </div>
+                    {(() => {
+                      const intr = convertTomanToDisplayUnit(b.intrinsicToman, unit, usdToman);
+                      const mkt = convertTomanToDisplayUnit(b.marketToman, unit, usdToman);
+                      const bub = convertTomanToDisplayUnit(b.bubbleToman, unit, usdToman);
+                      return (
+                        <>
+                          <div className="p-2.5 sm:p-0 rounded-xl sm:rounded-none bg-[var(--bg-canvas)] sm:bg-transparent border sm:border-0 border-[var(--border-subtle)] min-w-0">
+                            <span className="block text-[var(--text-secondary)] mb-0.5">{t(lang, 'intrinsicValue')}</span>
+                            <strong className="font-mono-tabular text-xs sm:text-sm text-[var(--text-primary)] block truncate">
+                              {formatNumber(intr.value, lang, intr.decimals)} {unitLabel}
+                            </strong>
+                          </div>
+                          <div className="p-2.5 sm:p-0 rounded-xl sm:rounded-none bg-[var(--bg-canvas)] sm:bg-transparent border sm:border-0 border-[var(--border-subtle)] min-w-0">
+                            <span className="block text-[var(--text-secondary)] mb-0.5">{t(lang, 'marketPrice')}</span>
+                            <strong className="font-mono-tabular text-xs sm:text-sm text-[var(--text-primary)] block truncate">
+                              {formatNumber(mkt.value, lang, mkt.decimals)} {unitLabel}
+                            </strong>
+                          </div>
+                          <div className="col-span-2 sm:col-span-1 p-2.5 sm:p-0 rounded-xl sm:rounded-none bg-[var(--bg-canvas)] sm:bg-transparent border sm:border-0 border-[var(--border-subtle)] flex sm:block items-center justify-between gap-2 min-w-0">
+                            <span className="block text-[var(--text-secondary)] sm:mb-0.5">{t(lang, 'bubbleAmount')}</span>
+                            <strong
+                              className="font-mono-tabular text-xs sm:text-sm"
+                              style={{ color: positiveBubble ? 'var(--accent)' : 'var(--up)' }}
+                            >
+                              {positiveBubble ? '+' : ''}
+                              {formatNumber(b.bubblePercent, lang, 2)}% ({formatNumber(bub.value, lang, bub.decimals)})
+                            </strong>
+                          </div>
+                        </>
+                      );
+                    })()}
                   </div>
 
                   <div className="h-2 rounded-full bg-[var(--bg-elevated)] overflow-hidden flex" aria-hidden="true">
@@ -111,12 +121,12 @@ export function CalculatorPage() {
                 { label: '0.1 BTC', from: 'BTC', amt: 0.1 },
               ].map((row) => {
                 const tomanUnit = rates[row.from]?.toman;
-                const total = tomanUnit ? Math.round(tomanUnit * row.amt * mult) : null;
+                const conv = tomanUnit ? convertTomanToDisplayUnit(tomanUnit * row.amt, unit, usdToman) : null;
                 return (
                   <div key={row.label} className="py-2.5 flex items-center justify-between gap-2">
                     <span className="text-[var(--text-secondary)]">{row.label}</span>
                     <strong className="text-[var(--text-primary)]">
-                      {total ? `${formatNumber(total, lang)} ${unitLabel}` : '--'}
+                      {conv && conv.value !== null ? `${formatNumber(conv.value, lang, conv.decimals)} ${unitLabel}` : '--'}
                     </strong>
                   </div>
                 );

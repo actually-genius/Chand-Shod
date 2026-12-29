@@ -39,7 +39,6 @@
     "@scalar/hono-api-reference": "^0.12.34",
     "cmdk": "^1.1.1",
     "hono": "^4.11.4",
-    "lightweight-charts": "^5.4.0",
     "lucide-react": "^1.96.0",
     "motion": "^15.0.3",
     "react": "^19.3.1",

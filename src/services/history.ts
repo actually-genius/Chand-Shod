@@ -1,5 +1,11 @@
 import { MASTER_ITEMS_BY_CODE } from '../catalog/items';
-import type { HistoryPoint, HistoryRange, HistorySeriesResponse, ParsedRate } from '../types';
+import type {
+  HistoryPoint,
+  HistoryRange,
+  HistorySeriesResponse,
+  HistorySourceOption,
+  ParsedRate,
+} from '../types';
 
 interface CacheEntry {
   expiresAtMs: number;
@@ -9,15 +15,19 @@ interface CacheEntry {
 const TTL_BY_RANGE_MS: Record<HistoryRange, number> = {
   '24H': 2 * 60 * 1000,
   '7D': 10 * 60 * 1000,
-  '30D': 25 * 60 * 1000,
+  '1M': 20 * 60 * 1000,
+  '6M': 35 * 60 * 1000,
   '1Y': 45 * 60 * 1000,
+  ALL: 60 * 60 * 1000,
 };
 
 const RANGE_SECONDS: Record<HistoryRange, number> = {
   '24H': 24 * 3600,
   '7D': 7 * 24 * 3600,
-  '30D': 30 * 24 * 3600,
+  '1M': 30 * 24 * 3600,
+  '6M': 180 * 24 * 3600,
   '1Y': 365 * 24 * 3600,
+  ALL: 5 * 365 * 24 * 3600,
 };
 
 const COINGECKO_ID_MAP: Record<string, string> = {
@@ -61,6 +71,13 @@ const NOBITEX_UDF_MAP: Record<string, string> = {
   PAXG: 'PAXGIRT',
 };
 
+const SOURCE_META: Record<string, HistorySourceOption> = {
+  nobitex: { id: 'nobitex', label: 'Nobitex', labelFa: 'نوبیتکس' },
+  tgju: { id: 'tgju', label: 'TGJU', labelFa: 'تی‌جی‌جو' },
+  coingecko: { id: 'coingecko', label: 'CoinGecko', labelFa: 'کوین‌گکو' },
+  frankfurter: { id: 'frankfurter', label: 'Frankfurter ECB', labelFa: 'فرانکفورتر' },
+};
+
 const DEFAULT_HEADERS = {
   'User-Agent':
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -71,28 +88,49 @@ export function parseHistoryRange(raw: string | undefined | null): HistoryRange 
   const upper = (raw || '7D').trim().toUpperCase();
   if (upper === '24H' || upper === '1D') return '24H';
   if (upper === '7D' || upper === '1W') return '7D';
-  if (upper === '30D' || upper === '1M') return '30D';
+  if (upper === '1M' || upper === '30D') return '1M';
+  if (upper === '6M' || upper === '180D') return '6M';
   if (upper === '1Y' || upper === '365D') return '1Y';
+  if (upper === 'ALL' || upper === '2Y' || upper === '5Y' || upper === 'MAX') return 'ALL';
   return '7D';
+}
+
+export function normalizeHistorySourceId(raw: string | undefined | null): string {
+  const cleaned = (raw || 'auto').trim().toLowerCase();
+  if (!cleaned || cleaned === 'auto' || cleaned === 'all') return 'auto';
+  if (cleaned in SOURCE_META) return cleaned;
+  return 'auto';
 }
 
 export class HistoryProxyService {
   private readonly fetchImpl: typeof fetch;
   private readonly cache = new Map<string, CacheEntry>();
-  private readonly maxCacheEntries = 200;
+  private readonly maxCacheEntries = 300;
 
   constructor(fetchImpl: typeof fetch = fetch) {
     this.fetchImpl = fetchImpl;
+  }
+
+  private getAvailableSourcesForSymbol(symbol: string, usdToman: number | null): HistorySourceOption[] {
+    const item = MASTER_ITEMS_BY_CODE.get(symbol);
+    const list: HistorySourceOption[] = [];
+    if (NOBITEX_UDF_MAP[symbol]) list.push(SOURCE_META.nobitex);
+    if (item?.key) list.push(SOURCE_META.tgju);
+    if (COINGECKO_ID_MAP[symbol]) list.push(SOURCE_META.coingecko);
+    if (item?.category === 'fiat' && symbol !== 'USD' && usdToman) list.push(SOURCE_META.frankfurter);
+    return list;
   }
 
   async getHistory(
     rawSymbol: string,
     rawRange: string | undefined,
     currentRates: Record<string, ParsedRate>,
+    rawSource?: string,
   ): Promise<HistorySeriesResponse> {
     const symbol = rawSymbol.trim().toUpperCase();
     const range = parseHistoryRange(rawRange);
-    const cacheKey = `${symbol}:${range}`;
+    const requestedSource = normalizeHistorySourceId(rawSource);
+    const cacheKey = `${symbol}:${range}:${requestedSource}`;
 
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiresAtMs > Date.now()) {
@@ -102,43 +140,37 @@ export class HistoryProxyService {
     const item = MASTER_ITEMS_BY_CODE.get(symbol);
     const unit = item?.unit ?? 'toman';
     const usdToman = currentRates.USD?.toman ?? currentRates.USDT?.toman ?? null;
+    const liveToman = currentRates[symbol]?.toman ?? null;
+    const availableSources = this.getAvailableSourcesForSymbol(symbol, usdToman);
+
+    const candidateOrder =
+      requestedSource === 'auto'
+        ? availableSources.map((s) => s.id)
+        : availableSources.some((s) => s.id === requestedSource)
+          ? [requestedSource]
+          : [];
 
     let points: HistoryPoint[] = [];
     let source: string | null = null;
+    let sourceId: string | null = null;
 
-    // 1. Nobitex TradingView UDF (real Toman OHLC candles for Iranian crypto & USDT)
-    if (points.length === 0 && NOBITEX_UDF_MAP[symbol]) {
-      const res = await this.fetchNobitexUdf(NOBITEX_UDF_MAP[symbol], range);
-      if (res.length >= 2) {
-        points = res;
-        source = 'Nobitex UDF';
+    for (const srcId of candidateOrder) {
+      let res: HistoryPoint[] = [];
+      if (srcId === 'nobitex' && NOBITEX_UDF_MAP[symbol]) {
+        res = await this.fetchNobitexUdf(NOBITEX_UDF_MAP[symbol], range, liveToman);
+      } else if (srcId === 'tgju' && item?.key) {
+        res = await this.fetchTgjuHistory(item.key, unit, range);
+      } else if (srcId === 'coingecko' && COINGECKO_ID_MAP[symbol]) {
+        res = await this.fetchCoinGeckoHistory(COINGECKO_ID_MAP[symbol], unit, range, usdToman);
+      } else if (srcId === 'frankfurter' && item?.category === 'fiat' && symbol !== 'USD' && usdToman) {
+        res = await this.fetchFrankfurterHistory(symbol, range, usdToman);
       }
-    }
 
-    // 2. TGJU historical summary table (real Toman/USD series for USD, EUR, Gold, Coins, Metals)
-    if (points.length === 0 && item?.key) {
-      const res = await this.fetchTgjuHistory(item.key, unit, range);
       if (res.length >= 2) {
         points = res;
-        source = 'TGJU History';
-      }
-    }
-
-    // 3. CoinGecko market_chart (USD spot scaled by current Tehran USD-Toman for crypto)
-    if (points.length === 0 && COINGECKO_ID_MAP[symbol]) {
-      const res = await this.fetchCoinGeckoHistory(COINGECKO_ID_MAP[symbol], unit, range, usdToman);
-      if (res.length >= 2) {
-        points = res;
-        source = 'CoinGecko';
-      }
-    }
-
-    // 4. Frankfurter ECB historical FX cross-rates (for global fiat pairs)
-    if (points.length === 0 && item?.category === 'fiat' && symbol !== 'USD' && usdToman) {
-      const res = await this.fetchFrankfurterHistory(symbol, range, usdToman);
-      if (res.length >= 2) {
-        points = res;
-        source = 'Frankfurter ECB';
+        sourceId = srcId;
+        source = SOURCE_META[srcId]?.label ?? srcId;
+        break;
       }
     }
 
@@ -147,11 +179,13 @@ export class HistoryProxyService {
       range,
       unit,
       source,
+      sourceId,
+      availableSources,
       available: points.length >= 2,
       reason:
         points.length >= 2
           ? undefined
-          : `Upstream historical candles are currently unavailable for ${symbol} (${range}).`,
+          : `Upstream historical data is currently unavailable for ${symbol} (${range}).`,
       points,
       cachedAtUtc: new Date().toISOString(),
     };
@@ -171,15 +205,20 @@ export class HistoryProxyService {
     });
   }
 
-  private async fetchNobitexUdf(udfSymbol: string, range: HistoryRange): Promise<HistoryPoint[]> {
+  private async fetchNobitexUdf(
+    udfSymbol: string,
+    range: HistoryRange,
+    liveToman: number | null,
+  ): Promise<HistoryPoint[]> {
     try {
       const to = Math.floor(Date.now() / 1000);
       const from = to - RANGE_SECONDS[range];
-      const resolution = range === '24H' ? '60' : range === '7D' ? '240' : 'D';
+      const resolution =
+        range === '24H' ? '15' : range === '7D' ? '60' : range === '1M' ? '240' : 'D';
       const url = `https://apiv2.nobitex.ir/market/udf/history?symbol=${udfSymbol}&resolution=${resolution}&from=${from}&to=${to}`;
       const res = await this.fetchImpl(url, {
         headers: DEFAULT_HEADERS,
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(5500),
       });
       if (!res.ok) return [];
       const json = (await res.json()) as {
@@ -192,21 +231,30 @@ export class HistoryProxyService {
       };
       if (json.s !== 'ok' || !Array.isArray(json.t) || !Array.isArray(json.c)) return [];
 
+      // Nobitex UDF *IRT pairs return Toman directly. Guard against any future 10x Rial switch.
+      let divisor = 1;
+      const lastRaw = Number(json.c[json.c.length - 1]);
+      if (liveToman && liveToman > 0 && Number.isFinite(lastRaw) && lastRaw > 0) {
+        const ratio = lastRaw / liveToman;
+        if (ratio > 6 && ratio < 15) {
+          divisor = 10;
+        }
+      }
+
       const pts: HistoryPoint[] = [];
       for (let i = 0; i < json.t.length; i++) {
         const time = Number(json.t[i]);
-        const closeRial = Number(json.c[i]);
-        if (!Number.isFinite(time) || !Number.isFinite(closeRial) || closeRial <= 0) continue;
-        // Nobitex UDF *IRT returns Rial values; divide by 10 to normalize to Toman.
-        const openRial = Number(json.o?.[i]);
-        const highRial = Number(json.h?.[i]);
-        const lowRial = Number(json.l?.[i]);
+        const closeRaw = Number(json.c[i]);
+        if (!Number.isFinite(time) || !Number.isFinite(closeRaw) || closeRaw <= 0) continue;
+        const openRaw = Number(json.o?.[i]);
+        const highRaw = Number(json.h?.[i]);
+        const lowRaw = Number(json.l?.[i]);
         pts.push({
           time,
-          open: Number.isFinite(openRial) && openRial > 0 ? Math.round(openRial / 10) : undefined,
-          high: Number.isFinite(highRial) && highRial > 0 ? Math.round(highRial / 10) : undefined,
-          low: Number.isFinite(lowRial) && lowRial > 0 ? Math.round(lowRial / 10) : undefined,
-          close: Math.round(closeRial / 10),
+          open: Number.isFinite(openRaw) && openRaw > 0 ? Math.round(openRaw / divisor) : undefined,
+          high: Number.isFinite(highRaw) && highRaw > 0 ? Math.round(highRaw / divisor) : undefined,
+          low: Number.isFinite(lowRaw) && lowRaw > 0 ? Math.round(lowRaw / divisor) : undefined,
+          close: Math.round(closeRaw / divisor),
         });
       }
       return this.dedupeSortPoints(pts);
@@ -217,11 +265,22 @@ export class HistoryProxyService {
 
   private async fetchTgjuHistory(itemKey: string, unit: 'toman' | 'usd', range: HistoryRange): Promise<HistoryPoint[]> {
     try {
-      const limit = range === '24H' ? 14 : range === '7D' ? 14 : range === '30D' ? 40 : 365;
+      const limit =
+        range === '24H'
+          ? 10
+          : range === '7D'
+            ? 14
+            : range === '1M'
+              ? 35
+              : range === '6M'
+                ? 190
+                : range === '1Y'
+                  ? 370
+                  : 1200;
       const url = `https://api.tgju.org/v1/market/indicator/summary-table-data/${encodeURIComponent(itemKey)}?length=${limit}`;
       const res = await this.fetchImpl(url, {
         headers: { ...DEFAULT_HEADERS, Referer: 'https://www.tgju.org/' },
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(5500),
       });
       if (!res.ok) return [];
       const json = (await res.json()) as { data?: Array<Array<string | number>> };
@@ -263,11 +322,20 @@ export class HistoryProxyService {
     usdToman: number | null,
   ): Promise<HistoryPoint[]> {
     try {
-      const days = range === '24H' ? '1' : range === '7D' ? '7' : range === '30D' ? '30' : '365';
+      const days =
+        range === '24H'
+          ? '1'
+          : range === '7D'
+            ? '7'
+            : range === '1M'
+              ? '30'
+              : range === '6M'
+                ? '180'
+                : '365';
       const url = `https://api.coingecko.com/api/v3/coins/${coinId}/market_chart?vs_currency=usd&days=${days}`;
       const res = await this.fetchImpl(url, {
         headers: DEFAULT_HEADERS,
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(5500),
       });
       if (!res.ok) return [];
       const json = (await res.json()) as { prices?: Array<[number, number]> };
@@ -295,14 +363,25 @@ export class HistoryProxyService {
   ): Promise<HistoryPoint[]> {
     try {
       const end = new Date();
-      const daysBack = range === '24H' ? 7 : range === '7D' ? 10 : range === '30D' ? 35 : 365;
+      const daysBack =
+        range === '24H'
+          ? 7
+          : range === '7D'
+            ? 10
+            : range === '1M'
+              ? 35
+              : range === '6M'
+                ? 185
+                : range === '1Y'
+                  ? 365
+                  : 1825;
       const start = new Date(end.getTime() - daysBack * 86400 * 1000);
       const startStr = start.toISOString().slice(0, 10);
       const endStr = end.toISOString().slice(0, 10);
       const url = `https://api.frankfurter.dev/v1/${startStr}..${endStr}?base=USD&symbols=${encodeURIComponent(symbol)}`;
       const res = await this.fetchImpl(url, {
         headers: DEFAULT_HEADERS,
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(5500),
       });
       if (!res.ok) return [];
       const json = (await res.json()) as { rates?: Record<string, Record<string, number>> };
