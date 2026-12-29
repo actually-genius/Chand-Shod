@@ -1,20 +1,22 @@
 {
   "name": "chand-shod",
-  "version": "2.0.0",
-  "description": "Chand Shod? TGJU Currency, Crypto, Gold and Coin Scraper with REST API, WebUI Dashboard, Docker and Vercel support on Bun",
+  "version": "3.0.0",
+  "description": "Chand Shod? v3.0 Multi-Source Iranian & Global FX, Crypto, Gold and Coin Consensus Engine with Editorial React WebUI, Separate Admin Console, and Scalar API Reference on Bun",
   "module": "src/index.ts",
   "type": "module",
   "engines": {
     "bun": ">=1.1.0"
   },
   "scripts": {
-    "start": "bun run src/index.ts",
-    "dev": "bun --watch run src/index.ts",
+    "start": "bun run src/server.ts",
+    "dev": "bun --watch run src/server.ts",
+    "dev:web": "vite",
+    "build:web": "vite build",
     "cli": "bun run src/cli.ts",
     "test": "bun test",
-    "typecheck": "bunx tsc --noEmit",
-    "build:binaries": "bun run scripts/build-binaries.ts",
-    "build:exe": "bun run scripts/build-binaries.ts --target windows-x64"
+    "typecheck": "bunx tsc --noEmit && bunx tsc -p web/tsconfig.json --noEmit",
+    "build:binaries": "bun run build:web && bun run scripts/build-binaries.ts",
+    "build:exe": "bun run build:web && bun run scripts/build-binaries.ts --target windows-x64"
   },
   "keywords": [
     "chand-shod",
@@ -34,10 +36,23 @@
   "author": "Genie (@actually-genius) & itsarian (@itsarian)",
   "license": "MIT",
   "dependencies": {
-    "hono": "^4.11.4"
+    "@scalar/hono-api-reference": "^0.12.34",
+    "cmdk": "^1.1.1",
+    "hono": "^4.11.4",
+    "lightweight-charts": "^5.4.0",
+    "lucide-react": "^1.96.0",
+    "motion": "^15.0.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
     "@types/bun": "^1.3.5",
-    "typescript": "^5.9.3"
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6"
   }
 }

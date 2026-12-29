@@ -1,5 +1,6 @@
 import {
   ALLOWED_TGJU_URLS,
+  DEFAULT_SOURCE_IDS,
   MASTER_ITEMS,
   MASTER_ITEMS_BY_CODE,
   buildDefaultConfig,
@@ -40,6 +41,7 @@ export class ConfigService {
     return {
       ...this.config,
       enabledItems: { ...this.config.enabledItems },
+      enabledSources: { ...this.config.enabledSources },
     };
   }
 
@@ -113,5 +115,25 @@ export class ConfigService {
     this.config.tgjuUrl = cleaned;
     await this.storage.saveConfig(this.config);
     return cleaned;
+  }
+
+  async setSourceEnabled(sourceId: string, enabled: boolean): Promise<{ sourceId: string; enabled: boolean }> {
+    const normalized = sourceId.trim().toLowerCase();
+    if (!(DEFAULT_SOURCE_IDS as readonly string[]).includes(normalized)) {
+      throw new Error(`Unknown source provider "${sourceId}"`);
+    }
+    this.config.enabledSources[normalized] = Boolean(enabled);
+    await this.storage.saveConfig(this.config);
+    return { sourceId: normalized, enabled: this.config.enabledSources[normalized] };
+  }
+
+  async setOutlierThresholdPercent(threshold: number): Promise<number> {
+    const parsed = Number(threshold);
+    if (!Number.isFinite(parsed) || parsed < 1 || parsed > 50) {
+      throw new Error('Outlier threshold must be between 1 and 50 percent');
+    }
+    this.config.outlierThresholdPercent = Number(parsed.toFixed(1));
+    await this.storage.saveConfig(this.config);
+    return this.config.outlierThresholdPercent;
   }
 }

@@ -1,7 +1,18 @@
 import { EventEmitter } from 'node:events';
 import { ALLOWED_TGJU_URLS, MASTER_ITEMS, MASTER_ITEMS_BY_CODE } from '../catalog/items';
-import type { ParsedRate, RatesSnapshot, StorageAdapter } from '../types';
+import type {
+  ArbitrageOpportunity,
+  CoinBubbleInfo,
+  HistorySeriesResponse,
+  ParsedRate,
+  ProviderStatus,
+  RatesSnapshot,
+  StorageAdapter,
+} from '../types';
+import { MultiSourceAggregator } from './aggregator';
+import { computeCoinBubbles } from './bubble';
 import type { ConfigService } from './config';
+import { HistoryProxyService } from './history';
 import type { LoggerService } from './logger';
 
 interface GramTokenQuote {
@@ -22,6 +33,8 @@ export interface GetRatesOptions {
   category?: string | null;
   symbols?: string | null;
   format?: 'full' | 'simple';
+  includeSources?: boolean;
+  source?: string | null;
 }
 
 export interface ConvertResult {
@@ -42,8 +55,12 @@ export class ScraperService extends EventEmitter {
   private readonly configService: ConfigService;
   private readonly logger: LoggerService;
   private readonly fetchImpl: typeof fetch;
+  readonly aggregator: MultiSourceAggregator;
+  readonly historyProxy: HistoryProxyService;
 
   private lastRates: Record<string, ParsedRate> = {};
+  private lastBubbles: CoinBubbleInfo[] = [];
+  private lastArbitrage: ArbitrageOpportunity[] = [];
   private cryptoGramTokens: Record<'GRAM1' | 'GRAM2' | 'TON', GramTokenQuote> = {
     ...FALLBACK_GRAM_TOKENS,
   };
@@ -69,12 +86,16 @@ export class ScraperService extends EventEmitter {
     this.configService = configService;
     this.logger = logger;
     this.fetchImpl = fetchImpl;
+    this.aggregator = new MultiSourceAggregator(configService, logger, fetchImpl);
+    this.historyProxy = new HistoryProxyService(fetchImpl);
   }
 
   async init(): Promise<void> {
     const cached = await this.storage.getSnapshot();
     if (cached && cached.rates && Object.keys(cached.rates).length > 0) {
       this.lastRates = cached.rates;
+      this.lastBubbles = cached.bubbles ?? computeCoinBubbles(cached.rates);
+      this.lastArbitrage = cached.arbitrage ?? [];
       this.stale = cached.stale !== undefined ? cached.stale : true;
       this.lastFetchedAt = cached.fetched_at_utc ? new Date(cached.fetched_at_utc) : null;
       this.lastFetchedAtTehran = cached.fetched_at_tehran || null;
@@ -95,6 +116,9 @@ export class ScraperService extends EventEmitter {
         stale: this.stale,
         count: Object.keys(this.lastRates).length,
         rates: this.lastRates,
+        sources: this.aggregator.getSourcesStatus(),
+        bubbles: this.lastBubbles,
+        arbitrage: this.lastArbitrage,
       };
       await this.storage.saveSnapshot(payload);
     } catch (err) {
@@ -107,7 +131,9 @@ export class ScraperService extends EventEmitter {
     return Array.from(new Set(ordered));
   }
 
-  private async fetchCryptoGramTokens(timeoutMs: number): Promise<Partial<Record<'GRAM1' | 'GRAM2' | 'TON', GramTokenQuote>> | null> {
+  private async fetchCryptoGramTokens(
+    timeoutMs: number,
+  ): Promise<Partial<Record<'GRAM1' | 'GRAM2' | 'TON', GramTokenQuote>> | null> {
     try {
       const res = await this.fetchImpl('https://www.tgju.org/crypto', {
         headers: {
@@ -115,7 +141,7 @@ export class ScraperService extends EventEmitter {
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
           Accept: 'text/html,application/xhtml+xml',
         },
-        signal: AbortSignal.timeout(Math.min(timeoutMs, 8000)),
+        signal: AbortSignal.timeout(Math.min(timeoutMs, 6000)),
       });
       if (!res.ok) return null;
       const html = await res.text();
@@ -210,31 +236,59 @@ export class ScraperService extends EventEmitter {
     const config = this.configService.getConfig();
     const primaryUrl = config.tgjuUrl || ALLOWED_TGJU_URLS[0];
     const timeoutMs = (config.timeoutSeconds || 15) * 1000;
+    const perSourceTimeoutMs = Math.min(4500, timeoutMs);
 
-    this.logger.info(`Fetching rates from TGJU (${primaryUrl})`);
+    this.logger.info(`Fetching multi-source market consensus (TGJU + 24 providers)`);
 
     try {
-      const cryptoGramPromise = this.fetchCryptoGramTokens(timeoutMs);
-      const { current, nodeUrl } = await this.fetchAjaxWithFailover(primaryUrl, timeoutMs);
-      this.activeNodeUrl = nodeUrl;
-
-      const liveGrams = await cryptoGramPromise;
-      if (liveGrams) {
-        if (liveGrams.GRAM1) this.cryptoGramTokens.GRAM1 = liveGrams.GRAM1;
-        if (liveGrams.GRAM2) this.cryptoGramTokens.GRAM2 = liveGrams.GRAM2;
-        if (liveGrams.TON) this.cryptoGramTokens.TON = liveGrams.TON;
-      }
-
       const now = new Date();
       const tehranStamp = this.logger.getTehranTime(now);
-      const parsedRates = this.parseCurrentMap(current, tehranStamp);
 
-      if (!parsedRates.USD) {
-        throw new Error('USD rate missing from parsed TGJU response');
+      const tgjuEnabled = config.enabledSources.tgju !== false;
+      const tgjuStarted = Date.now();
+
+      const [tgjuOutcome, gramOutcome, secondaryRuns] = await Promise.all([
+        tgjuEnabled
+          ? this.fetchAjaxWithFailover(primaryUrl, timeoutMs)
+              .then((res) => ({ ok: true as const, res }))
+              .catch((err) => ({ ok: false as const, err: (err as Error).message }))
+          : Promise.resolve({ ok: false as const, err: 'TGJU disabled' }),
+        tgjuEnabled ? this.fetchCryptoGramTokens(timeoutMs) : Promise.resolve(null),
+        this.aggregator.fetchSecondaryProviders(perSourceTimeoutMs),
+      ]);
+
+      const tgjuLatencyMs = Math.max(1, Date.now() - tgjuStarted);
+
+      if (gramOutcome) {
+        if (gramOutcome.GRAM1) this.cryptoGramTokens.GRAM1 = gramOutcome.GRAM1;
+        if (gramOutcome.GRAM2) this.cryptoGramTokens.GRAM2 = gramOutcome.GRAM2;
+        if (gramOutcome.TON) this.cryptoGramTokens.TON = gramOutcome.TON;
+      }
+
+      let tgjuParsed: Record<string, ParsedRate> = {};
+      if (tgjuOutcome.ok) {
+        this.activeNodeUrl = tgjuOutcome.res.nodeUrl;
+        tgjuParsed = this.parseCurrentMap(tgjuOutcome.res.current, tehranStamp);
+        this.aggregator.recordTgjuResult(true, Object.keys(tgjuParsed).length, tgjuLatencyMs);
+      } else if (tgjuEnabled) {
+        this.aggregator.recordTgjuResult(false, 0, tgjuLatencyMs, tgjuOutcome.err);
+      }
+
+      const { rates: mergedRates, bubbles, arbitrage } = this.aggregator.mergeConsensus(
+        tgjuParsed,
+        secondaryRuns,
+        tehranStamp,
+        tgjuLatencyMs,
+      );
+
+      if (Object.keys(mergedRates).length === 0) {
+        throw new Error(tgjuOutcome.ok ? 'No rates returned from active providers' : tgjuOutcome.err);
       }
 
       const elapsed = Date.now() - startedAt;
-      this.lastRates = parsedRates;
+      this.lastRates = mergedRates;
+      this.lastBubbles = bubbles;
+      this.lastArbitrage = arbitrage;
       this.stale = false;
       this.lastFetchedAt = now;
       this.lastFetchedAtTehran = tehranStamp;
@@ -244,12 +298,16 @@ export class ScraperService extends EventEmitter {
       await this.saveSnapshot();
 
       const lineSummary = this.formatSummaryLine(this.lastRates, false);
+      const healthyCount = this.aggregator.getSourcesStatus().filter((s) => s.state === 'healthy' && s.pairCount > 0).length;
       this.logger.success(
-        `Fetch succeeded (${elapsed}ms, ${Object.keys(this.lastRates).length} items via ${new URL(nodeUrl).host}): ${lineSummary}`,
+        `Consensus updated (${elapsed}ms, ${Object.keys(this.lastRates).length} assets, ${healthyCount} active sources): ${lineSummary}`,
       );
 
       this.emit('ratesUpdated', {
         rates: this.lastRates,
+        bubbles: this.lastBubbles,
+        arbitrage: this.lastArbitrage.slice(0, 20),
+        sources: this.aggregator.getSourcesStatus(),
         stale: false,
         updatedAt: this.lastFetchedAt,
         timeTehran: this.lastFetchedAtTehran,
@@ -394,12 +452,14 @@ export class ScraperService extends EventEmitter {
       let lowVal: number | null = null;
       if (node.h) {
         const rawH = String(node.h).replace(/,/g, '').trim();
-        const parsedH = item.unit === 'usd' ? Number.parseFloat(rawH) : Math.floor(Number.parseInt(rawH, 10) / 10);
+        const parsedH =
+          item.unit === 'usd' ? Number.parseFloat(rawH) : Math.floor(Number.parseInt(rawH, 10) / 10);
         if (Number.isFinite(parsedH)) highVal = parsedH;
       }
       if (node.l) {
         const rawL = String(node.l).replace(/,/g, '').trim();
-        const parsedL = item.unit === 'usd' ? Number.parseFloat(rawL) : Math.floor(Number.parseInt(rawL, 10) / 10);
+        const parsedL =
+          item.unit === 'usd' ? Number.parseFloat(rawL) : Math.floor(Number.parseInt(rawL, 10) / 10);
         if (Number.isFinite(parsedL)) lowVal = parsedL;
       }
 
@@ -443,13 +503,14 @@ export class ScraperService extends EventEmitter {
       return;
     }
 
-    // Reload shared storage snapshot first in case another serverless instance just refreshed.
     if (this.storage.meta.driver === 'upstash') {
       const shared = await this.storage.getSnapshot();
       if (shared?.fetched_at_utc && shared.rates && Object.keys(shared.rates).length > 0) {
         const sharedAge = Date.now() - new Date(shared.fetched_at_utc).getTime();
         if (sharedAge < ttlMs && !shared.stale) {
           this.lastRates = shared.rates;
+          this.lastBubbles = shared.bubbles ?? computeCoinBubbles(shared.rates);
+          this.lastArbitrage = shared.arbitrage ?? [];
           this.stale = false;
           this.lastFetchedAt = new Date(shared.fetched_at_utc);
           this.lastFetchedAtTehran = shared.fetched_at_tehran;
@@ -485,7 +546,7 @@ export class ScraperService extends EventEmitter {
     }
     const config = this.configService.getConfig();
     const intervalSec = config.scrapeIntervalSeconds || 60;
-    this.logger.info(`Starting background scraper loop (interval: ${intervalSec}s)`);
+    this.logger.info(`Starting background multi-source aggregator loop (interval: ${intervalSec}s)`);
 
     void this.fetch();
 
@@ -511,9 +572,17 @@ export class ScraperService extends EventEmitter {
   }
 
   getRates(options: GetRatesOptions = {}) {
-    const { all = false, category = null, symbols = null, format = 'full' } = options;
+    const {
+      all = false,
+      category = null,
+      symbols = null,
+      format = 'full',
+      includeSources = false,
+      source = null,
+    } = options;
     const config = this.configService.getConfig();
     const enabledMap = config.enabledItems || {};
+    const sourceFilter = source ? source.trim().toLowerCase() : null;
 
     let targetItems = MASTER_ITEMS;
 
@@ -541,10 +610,26 @@ export class ScraperService extends EventEmitter {
     for (const item of targetItems) {
       const rate = this.lastRates[item.code];
       if (!rate) continue;
+
+      let chosen: ParsedRate = rate;
+      if (sourceFilter) {
+        const quote = rate.consensus?.quotes.find((q) => q.sourceId === sourceFilter);
+        if (!quote) continue;
+        chosen = {
+          ...rate,
+          toman: quote.toman,
+          rial: quote.toman !== null ? quote.toman * 10 : null,
+          usd: quote.usd,
+        };
+      }
+
       if (format === 'simple') {
-        result[item.code] = rate.toman !== null ? rate.toman : rate.usd;
+        result[item.code] = chosen.toman !== null ? chosen.toman : chosen.usd;
+      } else if (includeSources) {
+        result[item.code] = chosen;
       } else {
-        result[item.code] = rate;
+        const { consensus: _omit, ...slim } = chosen;
+        result[item.code] = slim;
       }
     }
 
@@ -564,6 +649,49 @@ export class ScraperService extends EventEmitter {
     return this.lastRates[code] ?? null;
   }
 
+  getSourcesStatus(): ProviderStatus[] {
+    return this.aggregator.getSourcesStatus();
+  }
+
+  getArbitrageOpportunities(): ArbitrageOpportunity[] {
+    return this.lastArbitrage;
+  }
+
+  getCoinBubbles(): CoinBubbleInfo[] {
+    return this.lastBubbles;
+  }
+
+  resetSourceCircuit(providerId: string): boolean {
+    return this.aggregator.resetCircuit(providerId);
+  }
+
+  async getHistory(symbol: string, range?: string): Promise<HistorySeriesResponse> {
+    return this.historyProxy.getHistory(symbol, range, this.lastRates);
+  }
+
+  getMarketBundle() {
+    const sources = this.getSourcesStatus();
+    const healthyCount = sources.filter((s) => s.enabled && s.state === 'healthy').length;
+    return {
+      success: true,
+      stale: this.stale,
+      unit: 'toman' as const,
+      updated_at_utc: this.lastFetchedAt ? this.lastFetchedAt.toISOString() : null,
+      updated_at_tehran: this.lastFetchedAtTehran,
+      sourcesSummary: {
+        total: sources.length,
+        enabled: sources.filter((s) => s.enabled).length,
+        healthy: healthyCount,
+        degraded: sources.filter((s) => s.enabled && s.state === 'degraded').length,
+        down: sources.filter((s) => s.enabled && s.state === 'down').length,
+      },
+      count: Object.keys(this.lastRates).length,
+      rates: this.lastRates,
+      bubbles: this.lastBubbles,
+      arbitrage: this.lastArbitrage,
+    };
+  }
+
   private getUnitValueInToman(symbol: string): number {
     const code = symbol.trim().toUpperCase();
     if (code === 'TOMAN' || code === 'IRT' || code === 'TMN') return 1;
@@ -577,7 +705,7 @@ export class ScraperService extends EventEmitter {
       return rate.toman;
     }
     if (rate.usd !== null && rate.usd > 0) {
-      const usdToman = this.lastRates.USD?.toman;
+      const usdToman = this.lastRates.USD?.toman ?? this.lastRates.USDT?.toman;
       if (!usdToman || usdToman <= 0) {
         throw new Error('Cannot convert USD-denominated asset without live USD rate');
       }
@@ -597,7 +725,6 @@ export class ScraperService extends EventEmitter {
     const rate = fromToman / toToman;
     const rawResult = amount * rate;
 
-    // Round cleanly: integer for Toman/Rial, up to 6 decimals for crypto/gold/USD.
     const isIranCurrency = ['TOMAN', 'IRT', 'TMN', 'RIAL', 'IRR'].includes(toCode);
     const result = isIranCurrency ? Math.round(rawResult) : Number(rawResult.toFixed(6));
 
@@ -617,6 +744,7 @@ export class ScraperService extends EventEmitter {
 
   getStatus() {
     const config = this.configService.getConfig();
+    const sources = this.getSourcesStatus();
     return {
       isFetching: Boolean(this.inflightFetch),
       stale: this.stale,
@@ -629,8 +757,11 @@ export class ScraperService extends EventEmitter {
       failCount: this.failCount,
       totalRatesCount: Object.keys(this.lastRates).length,
       catalogCount: MASTER_ITEMS.length,
+      sourcesTotal: sources.length,
+      sourcesHealthy: sources.filter((s) => s.enabled && s.state === 'healthy').length,
       scrapeIntervalSeconds: config.scrapeIntervalSeconds,
       autoScrape: config.autoScrape,
+      outlierThresholdPercent: config.outlierThresholdPercent,
       tgjuUrl: config.tgjuUrl,
       storage: this.storage.meta,
     };

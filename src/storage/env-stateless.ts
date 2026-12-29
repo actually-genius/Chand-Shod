@@ -1,6 +1,7 @@
 import { buildDefaultConfig, normalizeConfig } from '../catalog/items';
 import type {
   ApiKeyRecord,
+  ApiKeyUpdatePatch,
   BackupBundle,
   PasswordRecord,
   RatesSnapshot,
@@ -59,6 +60,10 @@ export class EnvStatelessStorageAdapter implements StorageAdapter {
     );
   }
 
+  async updateApiKey(_id: string, _patch: ApiKeyUpdatePatch): Promise<ApiKeyRecord | null> {
+    throw new Error('Cannot update API keys in stateless env mode. Connect Upstash Redis or SQLite.');
+  }
+
   async revokeApiKey(_id: string, _revokedAt: string): Promise<boolean> {
     throw new Error('Cannot revoke keys in stateless env mode. Update API_KEYS or connect Upstash Redis.');
   }
@@ -106,7 +111,7 @@ export class EnvStatelessStorageAdapter implements StorageAdapter {
   async exportBackup(): Promise<BackupBundle> {
     return {
       format: 'chand-shod-backup',
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       password: this.password,
       apiKeys: [],

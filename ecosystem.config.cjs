@@ -2,7 +2,7 @@ module.exports = {
   apps: [
     {
       name: 'chand-shod',
-      script: 'src/index.ts',
+      script: 'src/server.ts',
       interpreter: 'bun',
       cwd: __dirname,
       instances: 1,

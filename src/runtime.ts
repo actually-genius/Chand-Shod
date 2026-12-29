@@ -14,6 +14,7 @@ export interface AppRuntime {
   scraperService: ScraperService;
   loginLimiter: SlidingWindowLimiter;
   apiKeyLimiter: SlidingWindowLimiter;
+  publicIpLimiter: SlidingWindowLimiter;
   startedAtMs: number;
   close(): Promise<void>;
 }
@@ -22,6 +23,7 @@ export interface CreateRuntimeOptions extends StorageFactoryOptions {
   storage?: StorageAdapter;
   fetchImpl?: typeof fetch;
   rateLimitPerMinute?: number;
+  publicRateLimitPerMinute?: number;
   loginMaxFailures?: number;
   loginWindowMs?: number;
 }
@@ -43,11 +45,16 @@ export async function createRuntime(options: CreateRuntimeOptions = {}): Promise
   const parsedApiRate = Number.parseInt(process.env.RATE_LIMIT_PER_MINUTE ?? '120', 10);
   const apiLimit = options.rateLimitPerMinute ?? (Number.isFinite(parsedApiRate) ? parsedApiRate : 120);
 
+  const parsedPublicRate = Number.parseInt(process.env.PUBLIC_RATE_LIMIT_PER_MINUTE ?? '90', 10);
+  const publicLimit =
+    options.publicRateLimitPerMinute ?? (Number.isFinite(parsedPublicRate) ? parsedPublicRate : 90);
+
   const loginLimiter = new SlidingWindowLimiter(
     options.loginMaxFailures ?? 5,
     options.loginWindowMs ?? 15 * 60 * 1000,
   );
   const apiKeyLimiter = new SlidingWindowLimiter(apiLimit, 60 * 1000);
+  const publicIpLimiter = new SlidingWindowLimiter(publicLimit, 60 * 1000);
 
   return {
     storage,
@@ -57,6 +64,7 @@ export async function createRuntime(options: CreateRuntimeOptions = {}): Promise
     scraperService,
     loginLimiter,
     apiKeyLimiter,
+    publicIpLimiter,
     startedAtMs: Date.now(),
     async close() {
       scraperService.stop();
