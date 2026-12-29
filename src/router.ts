@@ -388,12 +388,19 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
     }
   });
 
+  async function syncSharedConfig() {
+    if (serverlessMode && runtime.storage.meta.driver === 'upstash') {
+      await runtime.configService.reload();
+    }
+  }
+
   // Rates and asset converter endpoints (100% backward-compatible GET /api/rates)
   app.get('/api/rates', async (c) => {
     const { errorResponse } = await requireApiOrSession(c);
     if (errorResponse) return errorResponse;
 
     try {
+      await syncSharedConfig();
       if (serverlessMode) {
         await runtime.scraperService.ensureFreshRates(options.getWaitUntil?.(c));
       }
@@ -465,6 +472,7 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
     const authErr = await requireWebAuth(c);
     if (authErr) return authErr;
 
+    await syncSharedConfig();
     const items = runtime.configService.getMasterItems();
     return c.json({
       success: true,
@@ -477,6 +485,7 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
     const authErr = await requireWebAuth(c);
     if (authErr) return authErr;
 
+    await syncSharedConfig();
     return c.json({
       success: true,
       config: runtime.configService.getConfig(),
@@ -490,6 +499,7 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
     if (authErr) return authErr;
 
     try {
+      await syncSharedConfig();
       const body = (await c.req.json().catch(() => ({}))) as {
         itemCode?: string;
         enabled?: boolean;

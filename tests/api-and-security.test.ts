@@ -191,4 +191,53 @@ describe('REST API, multi-node failover, converter, and security hardening', () 
 
     await runtime.close();
   });
+
+  test('disabling and re-enabling a currency via POST /api/config controls GET /api/rates', async () => {
+    const dataDir = makeTempDir('chandshod-toggle-');
+    const runtime = await createRuntime({
+      driver: 'sqlite',
+      dataDir,
+      fetchImpl: createMockFetch(false),
+    });
+    const app = createApp(runtime, { serverless: true });
+    const sessionToken = await runtime.authService.createSession();
+    const authHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${sessionToken}`,
+    };
+
+    // Initially USD is enabled and returned by default GET /api/rates
+    const before = (await (await app.request('/api/rates', { headers: authHeaders })).json()) as {
+      rates: Record<string, unknown>;
+    };
+    expect('USD' in before.rates).toBe(true);
+
+    // Disable USD via POST /api/config
+    const disableRes = await app.request('/api/config', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ itemCode: 'USD', enabled: false }),
+    });
+    expect(disableRes.status).toBe(200);
+
+    const afterDisable = (await (await app.request('/api/rates', { headers: authHeaders })).json()) as {
+      rates: Record<string, unknown>;
+    };
+    expect('USD' in afterDisable.rates).toBe(false);
+
+    // Re-enable USD via POST /api/config
+    const enableRes = await app.request('/api/config', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ itemCode: 'USD', enabled: true }),
+    });
+    expect(enableRes.status).toBe(200);
+
+    const afterEnable = (await (await app.request('/api/rates', { headers: authHeaders })).json()) as {
+      rates: Record<string, unknown>;
+    };
+    expect('USD' in afterEnable.rates).toBe(true);
+
+    await runtime.close();
+  });
 });
