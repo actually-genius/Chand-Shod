@@ -1,0 +1,73 @@
+/* Classic Purple Synthwave Mode (Owner-requested toggle switch via body.ui-classic) */
+
+body.ui-classic {
+  --bg-app: #090514;
+  --bg-surface: #120a24;
+  --bg-elevated: #1b0f36;
+  --bg-hover: #26164d;
+  --bg-input: #150b2c;
+  --border-color: #2e1d52;
+  --border-strong: #6d28d9;
+
+  --text-primary: #f8f7fc;
+  --text-secondary: #e2d9f3;
+  --text-muted: #b4a8cb;
+
+  --accent: #6d28d9;
+  --accent-hover: #5b21b6;
+  --accent-text: #ffffff;
+  --accent-ink: #c499f8;
+  --accent-soft: rgba(139, 92, 246, 0.16);
+
+  --focus-ring: 0 0 0 3px rgba(168, 85, 247, 0.45);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+}
+
+body.ui-classic.light-theme {
+  --bg-app: #faf5ff;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f3e8ff;
+  --bg-hover: #ede9fe;
+  --bg-input: #faf5ff;
+  --border-color: #d8b4fe;
+  --border-strong: #6d28d9;
+
+  --text-primary: #1e1035;
+  --text-secondary: #4c1d95;
+  --text-muted: #5b4d74;
+
+  --accent: #6d28d9;
+  --accent-hover: #5b21b6;
+  --accent-text: #ffffff;
+  --accent-ink: #6d28d9;
+  --accent-soft: rgba(109, 40, 217, 0.12);
+}
+
+body.ui-classic .logo-mark {
+  background: linear-gradient(135deg, #6d28d9, #9333ea);
+  color: #ffffff;
+  border: 1px solid rgba(192, 132, 252, 0.45);
+}
+
+body.ui-classic .brand-q {
+  color: #f472b6;
+}
+
+body.ui-classic.light-theme .brand-q {
+  color: #9d174d;
+}
+
+body.ui-classic .cat-chip {
+  border-radius: 999px;
+}
+
+body.ui-classic .rate-card.is-enabled {
+  border-color: rgba(168, 85, 247, 0.55);
+}
+
+body.ui-classic .kpi-card:hover,
+body.ui-classic .rate-card:hover {
+  border-color: var(--accent-ink);
+}

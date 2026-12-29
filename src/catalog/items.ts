@@ -1,15 +1,18 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import type { MasterItem, ScraperConfig } from '../types.ts';
 
-const isPackaged = typeof process.pkg !== 'undefined' || Boolean(process.env.CAXA);
-const ROOT_DIR = isPackaged ? process.cwd() : path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT_DIR, 'data');
-const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
+export const ALLOWED_TGJU_URLS = [
+  'https://call4.tgju.org/ajax.json',
+  'https://call1.tgju.org/ajax.json',
+  'https://call2.tgju.org/ajax.json',
+  'https://call3.tgju.org/ajax.json',
+  'https://call5.tgju.org/ajax.json',
+  'https://www.tgju.org/ajax.json',
+] as const;
 
-// Master catalog of all supported items
-export const MASTER_ITEMS = [
-  // --- FIAT CURRENCIES ---
+export const DEFAULT_TGJU_URL = ALLOWED_TGJU_URLS[0];
+
+export const MASTER_ITEMS: MasterItem[] = [
+  // Fiat currencies
   {
     code: 'USD',
     key: 'price_dollar_rl',
@@ -261,7 +264,7 @@ export const MASTER_ITEMS = [
     description: 'کرون دانمارک',
   },
 
-  // --- CRYPTOCURRENCIES ---
+  // Cryptocurrencies
   {
     code: 'BTC',
     key: 'crypto-bitcoin-irr',
@@ -271,7 +274,7 @@ export const MASTER_ITEMS = [
     category: 'crypto',
     unit: 'toman',
     defaultEnabled: true,
-    description: 'پادشاه رمز ارزها (BTC)',
+    description: 'بیت‌کوین (BTC)',
   },
   {
     code: 'ETH',
@@ -282,7 +285,7 @@ export const MASTER_ITEMS = [
     category: 'crypto',
     unit: 'toman',
     defaultEnabled: true,
-    description: 'قراردادهای هوشمند اتریوم (ETH)',
+    description: 'اتریوم (ETH)',
   },
   {
     code: 'USDT',
@@ -304,7 +307,7 @@ export const MASTER_ITEMS = [
     category: 'crypto',
     unit: 'toman',
     defaultEnabled: true,
-    description: 'بلاک‌چین پرسرعت سولانا (SOL)',
+    description: 'سولانا (SOL)',
   },
   {
     code: 'TRON',
@@ -315,7 +318,7 @@ export const MASTER_ITEMS = [
     category: 'crypto',
     unit: 'toman',
     defaultEnabled: true,
-    description: 'ارز ترون (TRX/TRON)',
+    description: 'ترون (TRX/TRON)',
   },
   {
     code: 'TRX',
@@ -337,7 +340,7 @@ export const MASTER_ITEMS = [
     category: 'crypto',
     unit: 'toman',
     defaultEnabled: true,
-    description: 'میم کوین دوج (DOGE)',
+    description: 'دوج‌کوین (DOGE)',
   },
   {
     code: 'GRAM1',
@@ -350,7 +353,7 @@ export const MASTER_ITEMS = [
     subgroup: 'three_grams',
     unit: 'toman',
     defaultEnabled: true,
-    description: 'توکن گرام ردیف ۱ در صفحه کریپتو TGJU (شناسه ۱۷۶۴۲۷۹ - Gram prev. Toncoin)',
+    description: 'توکن گرام ردیف ۱ در صفحه کریپتو TGJU (شناسه ۱۷۶۴۲۷۹)',
   },
   {
     code: 'GRAM2',
@@ -363,7 +366,7 @@ export const MASTER_ITEMS = [
     subgroup: 'three_grams',
     unit: 'toman',
     defaultEnabled: true,
-    description: 'توکن گرام ردیف ۲ در صفحه کریپتو TGJU (شناسه ۱۷۶۴۲۹۳ - Gram prev. Toncoin)',
+    description: 'توکن گرام ردیف ۲ در صفحه کریپتو TGJU (شناسه ۱۷۶۴۲۹۳)',
   },
   {
     code: 'TON',
@@ -376,7 +379,7 @@ export const MASTER_ITEMS = [
     subgroup: 'three_grams',
     unit: 'toman',
     defaultEnabled: true,
-    description: 'تون‌کوین تلگرام (ردیف ۳ کریپتو TGJU - سابقاً Gram)',
+    description: 'تون‌کوین تلگرام (ردیف ۳ کریپتو TGJU)',
   },
   {
     code: 'GRAM_CRYPTO',
@@ -384,7 +387,7 @@ export const MASTER_ITEMS = [
     usdKey: 'crypto-gram-1-usd',
     rowId: '1764279',
     name: 'گرام کریپتو (عمومی)',
-    nameEn: 'Gram Crypto (General / Token #1)',
+    nameEn: 'Gram Crypto (Token #1 Alias)',
     category: 'crypto',
     subgroup: 'three_grams',
     unit: 'toman',
@@ -400,7 +403,7 @@ export const MASTER_ITEMS = [
     category: 'crypto',
     unit: 'toman',
     defaultEnabled: false,
-    description: 'توکن اکوسیستم بایننس (BNB)',
+    description: 'بایننس کوین (BNB)',
   },
   {
     code: 'XRP',
@@ -411,7 +414,7 @@ export const MASTER_ITEMS = [
     category: 'crypto',
     unit: 'toman',
     defaultEnabled: false,
-    description: 'ارز دیجیتال ریپل (XRP)',
+    description: 'ریپل (XRP)',
   },
   {
     code: 'ADA',
@@ -422,7 +425,7 @@ export const MASTER_ITEMS = [
     category: 'crypto',
     unit: 'toman',
     defaultEnabled: false,
-    description: 'بلاک‌چین کاردانو (ADA)',
+    description: 'کاردانو (ADA)',
   },
   {
     code: 'LTC',
@@ -433,7 +436,7 @@ export const MASTER_ITEMS = [
     category: 'crypto',
     unit: 'toman',
     defaultEnabled: false,
-    description: 'لایت‌کوین نقره دیجیتال (LTC)',
+    description: 'لایت‌کوین (LTC)',
   },
   {
     code: 'SHIB',
@@ -444,7 +447,7 @@ export const MASTER_ITEMS = [
     category: 'crypto',
     unit: 'toman',
     defaultEnabled: false,
-    description: 'توکن شیبا اینو (SHIB)',
+    description: 'شیبا اینو (SHIB)',
   },
   {
     code: 'DOT',
@@ -455,7 +458,7 @@ export const MASTER_ITEMS = [
     category: 'crypto',
     unit: 'toman',
     defaultEnabled: false,
-    description: 'شبکه پولکادات (DOT)',
+    description: 'پولکادات (DOT)',
   },
   {
     code: 'AVAX',
@@ -466,7 +469,7 @@ export const MASTER_ITEMS = [
     category: 'crypto',
     unit: 'toman',
     defaultEnabled: false,
-    description: 'بلاک‌چین آوالانچ (AVAX)',
+    description: 'آوالانچ (AVAX)',
   },
   {
     code: 'LINK',
@@ -477,11 +480,10 @@ export const MASTER_ITEMS = [
     category: 'crypto',
     unit: 'toman',
     defaultEnabled: false,
-    description: 'اوراکل چین‌لینک (LINK)',
+    description: 'چین‌لینک (LINK)',
   },
 
-  // --- GOLD & COINS (طلا و سکه) ---
-  // THE THREE GRAMS (specifically requested! Imported all so user can disable wrong ones)
+  // Gold and coins
   {
     code: 'GERAM18',
     key: 'geram18',
@@ -491,7 +493,7 @@ export const MASTER_ITEMS = [
     subgroup: 'three_grams',
     unit: 'toman',
     defaultEnabled: true,
-    description: 'گرم طلای ۱۸ عیار (گرم اول طلا)',
+    description: 'گرم طلای ۱۸ عیار',
   },
   {
     code: 'GERAM24',
@@ -502,7 +504,7 @@ export const MASTER_ITEMS = [
     subgroup: 'three_grams',
     unit: 'toman',
     defaultEnabled: true,
-    description: 'گرم طلای ۲۴ عیار خالص (گرم دوم طلا)',
+    description: 'گرم طلای ۲۴ عیار خالص',
   },
   {
     code: 'GERAMI',
@@ -513,7 +515,7 @@ export const MASTER_ITEMS = [
     subgroup: 'three_grams',
     unit: 'toman',
     defaultEnabled: true,
-    description: 'سکه گرمی بانک مرکزی (سکه، نه طلای خام)',
+    description: 'سکه گرمی بانک مرکزی',
   },
   {
     code: 'RETAIL_GERAMI',
@@ -524,10 +526,8 @@ export const MASTER_ITEMS = [
     subgroup: 'three_grams',
     unit: 'toman',
     defaultEnabled: true,
-    description: 'سکه گرمی در بازار تک‌فروشی (سکه، نه طلای خام)',
+    description: 'سکه گرمی در بازار تک‌فروشی',
   },
-
-  // Standard Iranian Gold
   {
     code: 'MESGHAL',
     key: 'mesghal',
@@ -578,8 +578,6 @@ export const MASTER_ITEMS = [
     defaultEnabled: false,
     description: 'طلای آبشده در اوزان خرد',
   },
-
-  // Iranian Coins (سکه)
   {
     code: 'SEKEE',
     key: 'sekee',
@@ -660,8 +658,6 @@ export const MASTER_ITEMS = [
     defaultEnabled: false,
     description: 'ربع سکه بازار تک‌فروشی',
   },
-
-  // Coin Bubbles (حباب سکه)
   {
     code: 'SEKEB_BLUBBER',
     key: 'sekeb_blubber',
@@ -702,8 +698,6 @@ export const MASTER_ITEMS = [
     defaultEnabled: false,
     description: 'میزان حباب قیمت سکه گرمی',
   },
-
-  // Global Gold & Precious Metals
   {
     code: 'ONS',
     key: 'ons',
@@ -786,131 +780,81 @@ export const MASTER_ITEMS = [
   },
 ];
 
-class ConfigService {
-  constructor() {
-    this.config = this.loadConfig();
+export const MASTER_ITEMS_BY_CODE = new Map<string, MasterItem>(
+  MASTER_ITEMS.map((item) => [item.code, item]),
+);
+
+export function buildDefaultConfig(): ScraperConfig {
+  const enabledItems: Record<string, boolean> = {};
+  const envEnabled = process.env.ENABLED_ITEMS
+    ? new Set(
+        process.env.ENABLED_ITEMS.split(',')
+          .map((s) => s.trim().toUpperCase())
+          .filter(Boolean),
+      )
+    : null;
+
+  for (const item of MASTER_ITEMS) {
+    enabledItems[item.code] = envEnabled ? envEnabled.has(item.code) : item.defaultEnabled;
   }
 
-  ensureDataDir() {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-  }
+  const envInterval = Number.parseInt(process.env.SCRAPE_INTERVAL_SECONDS || '', 10);
+  const scrapeIntervalSeconds =
+    Number.isFinite(envInterval) && envInterval >= 5 && envInterval <= 3600 ? envInterval : 60;
 
-  getDefaultConfig() {
-    const enabledItems = {};
-    for (const item of MASTER_ITEMS) {
-      enabledItems[item.code] = item.defaultEnabled;
-    }
-    return {
-      scrapeIntervalSeconds: 60,
-      autoScrape: true,
-      tgjuUrl: 'https://call4.tgju.org/ajax.json',
-      timeoutSeconds: 15,
-      enabledItems,
-    };
-  }
+  const envTimeout = Number.parseInt(process.env.SCRAPE_TIMEOUT_SECONDS || '', 10);
+  const timeoutSeconds =
+    Number.isFinite(envTimeout) && envTimeout >= 3 && envTimeout <= 60 ? envTimeout : 15;
 
-  loadConfig() {
-    this.ensureDataDir();
-    if (!fs.existsSync(CONFIG_FILE)) {
-      const def = this.getDefaultConfig();
-      this.saveConfig(def);
-      return def;
-    }
-    try {
-      const raw = fs.readFileSync(CONFIG_FILE, 'utf-8');
-      const data = JSON.parse(raw);
-      // Merge with master items to pick up any new symbols
-      const mergedEnabled = {};
-      for (const item of MASTER_ITEMS) {
-        if (data.enabledItems && Object.prototype.hasOwnProperty.call(data.enabledItems, item.code)) {
-          mergedEnabled[item.code] = Boolean(data.enabledItems[item.code]);
-        } else {
-          mergedEnabled[item.code] = item.defaultEnabled;
-        }
-      }
-      return {
-        scrapeIntervalSeconds: data.scrapeIntervalSeconds || 60,
-        autoScrape: data.autoScrape !== undefined ? data.autoScrape : true,
-        tgjuUrl: data.tgjuUrl || 'https://call4.tgju.org/ajax.json',
-        timeoutSeconds: data.timeoutSeconds || 15,
-        enabledItems: mergedEnabled,
-      };
-    } catch (err) {
-      console.error('Error loading config file, resetting to default:', err);
-      const def = this.getDefaultConfig();
-      this.saveConfig(def);
-      return def;
-    }
-  }
-
-  saveConfig(newConfig = this.config) {
-    this.ensureDataDir();
-    this.config = newConfig;
-    const tmpFile = `${CONFIG_FILE}.tmp`;
-    fs.writeFileSync(tmpFile, JSON.stringify(this.config, null, 2), 'utf-8');
-    fs.renameSync(tmpFile, CONFIG_FILE);
-    return this.config;
-  }
-
-  getConfig() {
-    return { ...this.config };
-  }
-
-  getMasterItems() {
-    return MASTER_ITEMS.map((item) => ({
-      ...item,
-      enabled: Boolean(this.config.enabledItems[item.code]),
-    }));
-  }
-
-  setItemEnabled(code, enabled) {
-    const found = MASTER_ITEMS.find((i) => i.code === code);
-    if (!found) {
-      throw new Error(`Item ${code} not found in master catalog`);
-    }
-    this.config.enabledItems[code] = Boolean(enabled);
-    this.saveConfig();
-    return { code, enabled: this.config.enabledItems[code] };
-  }
-
-  setMultipleItemsEnabled(updates) {
-    for (const [code, enabled] of Object.entries(updates)) {
-      const found = MASTER_ITEMS.find((i) => i.code === code);
-      if (found) {
-        this.config.enabledItems[code] = Boolean(enabled);
-      }
-    }
-    this.saveConfig();
-    return this.config.enabledItems;
-  }
-
-  bulkToggleCategory(category, enabled) {
-    for (const item of MASTER_ITEMS) {
-      if (category === 'all' || item.category === category) {
-        this.config.enabledItems[item.code] = Boolean(enabled);
-      }
-    }
-    this.saveConfig();
-    return this.getMasterItems();
-  }
-
-  setScrapeInterval(seconds) {
-    const val = parseInt(seconds, 10);
-    if (isNaN(val) || val < 5 || val > 3600) {
-      throw new Error('Interval must be between 5 and 3600 seconds');
-    }
-    this.config.scrapeIntervalSeconds = val;
-    this.saveConfig();
-    return this.config.scrapeIntervalSeconds;
-  }
-
-  setAutoScrape(enabled) {
-    this.config.autoScrape = Boolean(enabled);
-    this.saveConfig();
-    return this.config.autoScrape;
-  }
+  return {
+    scrapeIntervalSeconds,
+    autoScrape: process.env.AUTO_SCRAPE !== 'false',
+    tgjuUrl: DEFAULT_TGJU_URL,
+    timeoutSeconds,
+    enabledItems,
+  };
 }
 
-export const configService = new ConfigService();
+export function normalizeConfig(raw: Partial<ScraperConfig> | null | undefined): ScraperConfig {
+  const defaults = buildDefaultConfig();
+  if (!raw || typeof raw !== 'object') {
+    return defaults;
+  }
+
+  const enabledItems: Record<string, boolean> = {};
+  for (const item of MASTER_ITEMS) {
+    if (raw.enabledItems && Object.prototype.hasOwnProperty.call(raw.enabledItems, item.code)) {
+      enabledItems[item.code] = Boolean(raw.enabledItems[item.code]);
+    } else {
+      enabledItems[item.code] = defaults.enabledItems[item.code];
+    }
+  }
+
+  const interval = Number(raw.scrapeIntervalSeconds);
+  const scrapeIntervalSeconds =
+    Number.isFinite(interval) && interval >= 5 && interval <= 3600
+      ? Math.floor(interval)
+      : defaults.scrapeIntervalSeconds;
+
+  const timeout = Number(raw.timeoutSeconds);
+  const timeoutSeconds =
+    Number.isFinite(timeout) && timeout >= 3 && timeout <= 60
+      ? Math.floor(timeout)
+      : defaults.timeoutSeconds;
+
+  const tgjuUrl = isAllowedTgjuUrl(raw.tgjuUrl) ? raw.tgjuUrl : defaults.tgjuUrl;
+
+  return {
+    scrapeIntervalSeconds,
+    autoScrape: raw.autoScrape !== undefined ? Boolean(raw.autoScrape) : defaults.autoScrape,
+    tgjuUrl,
+    timeoutSeconds,
+    enabledItems,
+  };
+}
+
+export function isAllowedTgjuUrl(candidate: unknown): candidate is string {
+  if (typeof candidate !== 'string') return false;
+  const trimmed = candidate.trim();
+  return (ALLOWED_TGJU_URLS as readonly string[]).includes(trimmed);
+}

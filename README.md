@@ -1,522 +1,298 @@
-# Chand Shod? (چند شد؟) — TGJU Rates & Crypto Engine 🚀
+# Chand Shod? (چند شد؟) v2.0
 
-A high-performance, resilient **Node.js** scraping engine and RESTful API service for Iranian financial markets, foreign exchange, cryptocurrencies, and precious metals data from **TGJU** (tgju.org - Tehran Gold & Jewelry Union), accompanied by an interactive real-time WebUI dashboard with Server-Sent Events (SSE) logging.
+A Bun, TypeScript, and Hono scraping engine and REST API for Iranian financial markets, foreign exchange, cryptocurrencies, gold, and coins sourced from TGJU (`tgju.org`), paired with a bilingual (English / Persian RTL) WebUI control console, crash-safe persistence, Docker support, and Vercel Free Tier deployment.
 
-This project delivers real-time market rates with extensive cryptocurrency tracking (both Toman and USD rates), complete gold & coin asset coverage, support for all three TGJU Gram crypto tokens, persistent user output toggles, zero-dependency API key security, and live log streaming.
-
-> 🇮🇷 **مستندات فارسی:** برای مطالعه راهنمای فارسی پروژه، لطفاً فایل [readme_fa.md](readme_fa.md) را مشاهده کنید.
-
----
-
-## 🌟 Key Features
-
-1. **Robust Real-time Scraping from TGJU:**
-   - Connects directly to TGJU AJAX endpoints (`https://call4.tgju.org/ajax.json`).
-   - Simulates valid browser client requests with proper headers (`User-Agent`, `Referer`, `X-Requested-With`).
-   - Resilient against network outages with automatic stale cache fallback and `stale: true` indicators.
-   - Automatic Iranian Rial to Toman conversion (`Math.floor(rial / 10)`), while preserving raw Rial and USD values.
-
-2. **Full Financial Asset Coverage (71 Supported Items):**
-   - **Fiat Currencies:** Free Market US Dollar (USD), Euro (EUR), British Pound (GBP), UAE Dirham (AED), Turkish Lira (TRY), Chinese Yuan (CNY), Canadian Dollar (CAD), Australian Dollar (AUD), Swiss Franc (CHF), Russian Ruble (RUB), Japanese Yen (JPY), and regional currencies (IQD, AFN, AMD, AZN, GEL, KWD, SAR, QAR, etc.).
-   - **Cryptocurrency (Crypto):** Bitcoin (BTC), Ethereum (ETH), Tether (USDT), Solana (SOL), TRON (TRON / TRX), Dogecoin (DOGE), all three Telegram Gram crypto tokens (`GRAM1`, `GRAM2`, `TON`, `GRAM_CRYPTO`), Binance Coin (BNB), Ripple (XRP), Cardano (ADA), Litecoin (LTC), Shiba Inu (SHIB), Polkadot (DOT), Avalanche (AVAX), Chainlink (LINK), PAX Gold (PAXG), and Tether Gold (XAUT).
-   - **Gold & Precious Metals:** 18K Gold Gram (`GERAM18`), 24K Gold Gram (`GERAM24`), Mesghal (`MESGHAL`), Wholesale Melted Gold (`GOLD_MELTED`), Standard 750 Gold (`TGJU_GOLD18`), Second-hand 740 Gold (`GOLD_740K`), Mini Melted Gold (`GOLD_MINI`), Global Gold Ounce (`ONS`), Silver Ounce (`SILVER_ONS`), Pure Silver 999 (`SILVER_999`), Silver 925 (`SILVER_925`), Platinum (`PLATINUM`), and Palladium (`PALLADIUM`).
-   - **Coins & Bubbles:** New Bahar Azadi / Emami Coin (`SEKEE`), Old Bahar Azadi (`SEKEB`), Half Coin (`NIM`), Quarter Coin (`ROB`), Gerami Coin (`GERAMI`), Retail variants, and calculated Coin Price Bubbles (`SEKEB_BLUBBER`, `NIM_BLUBBER`, `ROB_BLUBBER`, `GERAMI_BLUBBER`).
-
-3. **Dual-Denomination Crypto Tracking:**
-   - Extracts and exposes both Toman/Rial prices and global US Dollar (USD) market prices in a unified JSON entity.
-
-4. **Support for All Three Crypto Gram Tokens & Gram Variants:**
-   - In the Iranian gold market and TGJU, "Gram" refers to distinct assets across multiple categories:
-     - **Raw Gold Bullion:** `GERAM18` (18-Karat Gold Gram) and `GERAM24` (24-Karat Pure Gold Gram).
-     - **Minted Coins:** `GERAMI` (Central Bank 1-Gram Coin) and `RETAIL_GERAMI` (Retail 1-Gram Coin).
-     - **All Three TGJU Crypto Gram Tokens:**
-       - `GRAM1`: Row 1 on TGJU crypto table (ID `1764279`, `Gram prev. Toncoin #1`)
-       - `GRAM2`: Row 2 on TGJU crypto table (ID `1764293`, `Gram prev. Toncoin #2`)
-       - `TON`: Row 3 on TGJU crypto table / `crypto-toncoin` (ID `764637`, official `Toncoin / Gram #3`)
-       - `GRAM_CRYPTO`: General alias corresponding to Gram Token #1
-   - All are individually mapped and can be selectively toggled in the WebUI to control their inclusion in REST API responses.
-
-5. **Interactive WebUI Dashboard:**
-   - Clean, accessible cyber synthwave dark & purple theme with tasteful glitch styling.
-   - Per-item toggle switches to control which rates are included in the REST API output.
-   - Persistence of enabled/disabled states across server restarts in `data/config.json`.
-   - Real-time terminal log viewer streaming events via **Server-Sent Events (SSE)**.
-   - Built-in API tester playground with instant latency measurement and JSON copy.
+- **Persian Documentation:** [readme_fa.md](readme_fa.md)
+- **Full Deployment & Legacy v1.0 Decommissioning Guide (EN):** [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+- **Full Deployment & Legacy v1.0 Decommissioning Guide (FA):** [docs/DEPLOYMENT_FA.md](docs/DEPLOYMENT_FA.md)
 
 ---
 
-## 📂 Project Structure
+## Key Capabilities
+
+1. **Crash-Safe Persistence Across Restarts (Zero Key Loss):**
+   - **Self-hosted / Docker / Binaries:** Uses Bun's built-in `bun:sqlite` (`data/chand-shod.db`) with `PRAGMA journal_mode = WAL` and `PRAGMA synchronous = FULL`. Password hashes, API keys, usage counters, WebUI sessions, item toggles, and cached rates survive hard OS reboots and container recreations.
+   - **Automatic Legacy v1.0 Migration:** First startup automatically imports existing `data/auth.json`, `data/config.json`, and `data/latest-rates.json` into SQLite and preserves the original files as `*.migrated.bak`.
+   - **Vercel Free Tier Ready:** Auto-detects Upstash Redis (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`, free tier via Vercel Marketplace) for full stateful WebUI key management, or runs immediately in Zero-DB Stateless Mode using `ADMIN_PASSWORD`, `AUTH_SECRET`, and `API_KEYS` environment variables.
+   - **Portable Key Backups:** Export and import JSON backup bundles from the WebUI or CLI (`bun run cli backup export/import`) to move hashed API keys across VPS, Docker, and Vercel without changing keys inside your bots.
+
+2. **73 Financial Assets with Multi-Node TGJU Failover:**
+   - **Fiat (`fiat`):** USD, EUR, GBP, AED, TRY, CNY, CAD, AUD, CHF, RUB, JPY, IQD, KWD, SAR, QAR, AFN, GEL, AZN, AMD, INR, MYR, THB, SEK, NOK, DKK.
+   - **Cryptocurrencies (`crypto`):** BTC, ETH, USDT, SOL, TRON, TRX, DOGE, BNB, XRP, ADA, LTC, SHIB, DOT, AVAX, LINK, plus all three TGJU Gram crypto tokens (`GRAM1`, `GRAM2`, `TON`, `GRAM_CRYPTO`), exposing both Toman/Rial and global USD prices.
+   - **Gold & Metals (`gold`):** `GERAM18`, `GERAM24`, `MESGHAL`, `GOLD_MELTED`, `TGJU_GOLD18`, `GOLD_740K`, `GOLD_MINI`, `ONS`, `SILVER_ONS`, `SILVER_999`, `SILVER_925`, `PLATINUM`, `PALLADIUM`, `PAXG`, `XAUT`.
+   - **Coins & Bubbles (`coin`):** `SEKEE`, `SEKEB`, `NIM`, `ROB`, `GERAMI`, retail variants (`RETAIL_SEKEE`, `RETAIL_SEKEB`, `RETAIL_NIM`, `RETAIL_ROB`, `RETAIL_GERAMI`), and price bubbles (`SEKEB_BLUBBER`, `NIM_BLUBBER`, `ROB_BLUBBER`, `GERAMI_BLUBBER`).
+   - **Automatic Failover & SSRF Protection:** Restricts upstream scraping to official `call1` through `call5.tgju.org` and `www.tgju.org` nodes, automatically failing over to sibling nodes on timeout or HTTP errors.
+
+3. **Security Hardening:**
+   - `scrypt` password hashing and SHA-256 hashed API keys (`csk_...`) verified with `crypto.timingSafeEqual`.
+   - Sliding-window brute-force protection on `POST /api/auth/login` (HTTP 429 lockout after 5 failed attempts per 15 minutes).
+   - Configurable per-API-key rate limiting (`RATE_LIMIT_PER_MINUTE`, default `120` requests/minute).
+   - Automatic `Secure` session cookie flag over HTTPS and zero default-password leaks in unauthenticated HTTP 401 responses.
+
+4. **Bilingual WebUI with Classic Mode Toggle:**
+   - Default high-contrast Financial Terminal theme (Dark and Light) with instant **English / Persian (LTR/RTL)** switching.
+   - Built-in **Terminal / Classic UI** header toggle switch to restore the purple synthwave look at any time.
+   - Quick Asset Converter bar, Live API Tester with custom key input, SSE Live Logs console, Storage Engine badge, and 1-click JSON backup/restore.
+
+---
+
+## Project Structure
 
 ```text
-chandshod/
-├── data/
-│   ├── config.json          # Persistent user configurations and item toggles
-│   └── auth.json            # Hashed credentials and API key digests
-├── public/                  # Static assets for the WebUI
-│   ├── index.html           # Dashboard layout and components
-│   ├── styles.css           # Accessible design tokens and responsive stylesheet
-│   └── app.js               # Frontend application, SSE subscriber, and API client
-├── services/
-│   ├── auth.js              # Password authentication & API key manager
-│   ├── config.js            # Configuration service and catalog of 71 master items
-│   ├── logger.js            # In-memory ring buffer logger with Tehran time (UTC+03:30)
-│   └── scraper.js           # Core scraping engine, parser, and interval scheduler
-├── package.json             # ES Module package definition and scripts
-├── server.js                # Express REST API and SSE streaming server
-├── README.md                # English documentation
-└── readme_fa.md             # Persian documentation
+Chand-Shod/
+├── deploy/
+│   └── chand-shod.service       # systemd unit template for Linux VPS
+├── docs/
+│   ├── DEPLOYMENT.md            # Complete English deployment & v1.0 decommissioning guide
+│   └── DEPLOYMENT_FA.md         # Complete Persian deployment & v1.0 decommissioning guide
+├── public/                      # Static WebUI assets (served by Bun, Vercel CDN, or embedded in binaries)
+│   ├── assets/fonts/            # Locally bundled Outfit, JetBrains Mono, and Vazirmatn fonts
+│   ├── index.html               # Semantic WebUI layout
+│   ├── styles.css               # Financial Terminal stylesheet (Dark & Light, LTR & RTL)
+│   ├── classic.css              # Classic Purple Synthwave mode override
+│   ├── i18n.js                  # English and Persian translations
+│   └── app.js                   # Frontend controller, SSE subscriber, converter, and backup tools
+├── scripts/
+│   ├── build-binaries.ts        # Cross-platform standalone executable compiler (bun build --compile)
+│   ├── decommission-v1.sh       # Linux/macOS legacy v1.0 backup & cleanup script
+│   ├── decommission-v1.ps1      # Windows legacy v1.0 backup & cleanup script
+│   ├── docker-deploy.sh         # Docker Compose deploy, update, backup, and CLI helper
+│   ├── install-linux.sh         # Interactive Linux VPS installer (Bun + systemd or PM2)
+│   ├── vercel-deploy.sh         # Guided Vercel Free Tier deployment script
+│   ├── start.sh                 # macOS/Linux local quick-start script
+│   └── start.ps1                # Windows PowerShell local quick-start script
+├── src/
+│   ├── catalog/items.ts         # Typed catalog of all 73 assets and official TGJU node allowlist
+│   ├── services/                # auth.ts, config.ts, logger.ts, rate-limit.ts, scraper.ts
+│   ├── storage/                 # sqlite.ts, upstash.ts, env-stateless.ts, index.ts
+│   ├── utils/paths.ts           # Safe DATA_DIR resolution across dev, Docker, and compiled binaries
+│   ├── router.ts                # Hono REST API, SSE stream, and security middleware
+│   ├── assets.ts                # Disk and embedded-binary static file server
+│   ├── cli.ts                   # Admin terminal CLI (bun run cli)
+│   ├── index.ts                 # Unified Bun.serve daemon + Vercel Hono entrypoint
+│   ├── openapi.ts               # OpenAPI 3.1 schema generator
+│   ├── runtime.ts               # Service wiring factory
+│   └── types.ts                 # Shared TypeScript interfaces
+├── tests/                       # Automated bun test suite
+├── Dockerfile                   # Multi-stage oven/bun:1-alpine container with HEALTHCHECK
+├── docker-compose.yml           # Persistent ./data:/app/data stack
+├── ecosystem.config.cjs         # PM2 configuration for Bun
+├── vercel.json                  # Vercel Bun 1.x Fluid Compute configuration
+├── .env.example                 # Environment configuration template
+└── package.json                 # Bun scripts and dependencies
 ```
 
 ---
 
-## 🛠 Tutorials: How to Run the Server
+## Quickstart
 
-### Tutorial 1: Direct Run with Node.js (Quickstart)
-
-#### 1. Prerequisites
-- **Node.js** version 18.0.0 or higher. Verify your installation:
-  ```bash
-  node -v
-  npm -v
-  ```
-
-#### 2. Install Dependencies
-Clone the repository and install the required production dependencies (`express`, `cors`):
+### Upgrading from Legacy v1.0?
+Stop and back up your v1.0 Node/PM2/systemd/Docker installation first so every existing API key transfers automatically into v2.0:
 ```bash
-npm install
+./scripts/decommission-v1.sh
+```
+See the full decommissioning walkthrough in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#decommissioning-legacy-v10-systems).
+
+### 1. Run Locally with Bun
+```bash
+bun install
+cp .env.example .env
+bun start
+```
+Open `http://localhost:1718` in your browser. For hot reload during development, run `bun run dev`.
+
+### 2. Run with Docker Compose (Recommended for Servers)
+```bash
+./scripts/docker-deploy.sh up
+```
+All keys, sessions, and settings persist in `./data/chand-shod.db` across container rebuilds and host reboots.
+
+### 3. Deploy to Vercel Free Tier
+```bash
+./scripts/vercel-deploy.sh
+```
+Supports both **Free Upstash Redis** (full WebUI key management) and **Zero-DB Stateless Mode** (`ADMIN_PASSWORD`, `AUTH_SECRET`, `API_KEYS`).
+
+### 4. Build Standalone Single-File Binaries
+```bash
+# Current OS binary
+bun run scripts/build-binaries.ts --current
+
+# Windows .exe (no Bun or Node required on target machine)
+bun run build:exe
+
+# All platforms (Windows x64, Linux x64/arm64, macOS arm64/x64)
+bun run build:binaries
 ```
 
-#### 3. Start the Server
-You can start the server using npm scripts:
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for detailed instructions on Linux `systemd`, PM2, reverse proxies (Caddy/Nginx), and troubleshooting.
+
+---
+
+## Admin CLI (`bun run cli`)
+
+Manage keys, reset passwords, or export backups directly from your terminal (or inside Docker via `./scripts/docker-deploy.sh cli <args>`):
 
 ```bash
-# Standard production start
-npm start
-
-# Or run directly with node
-node server.js
-
-# Or start in watch mode (auto-reloads on file changes, Node 18+)
-npm run dev
-```
-
-When started, you will see output like:
-```text
-[INFO] TGJU Scraper API & WebUI running at http://localhost:1718
-[INFO] Starting background scraper loop (interval: 60s)
-[INFO] Fetching rates from TGJU: https://call4.tgju.org/ajax.json
-[SUCCESS] Fetch succeeded (660ms, 73 items)
-```
-
-Open your browser and navigate to:
-```text
-http://localhost:1718
+bun run cli doctor                         # Verify storage persistence and configuration
+bun run cli keys list                      # List active/revoked/env API keys
+bun run cli keys create "Telegram Bot"     # Issue and persist a new API key
+bun run cli keys revoke <key_id>           # Revoke an API key
+bun run cli keys delete <key_id>           # Delete an API key
+bun run cli password set "new-strong-pwd"  # Reset or change admin password
+bun run cli backup export ./backup.json    # Export portable backup of hashed keys + config
+bun run cli backup import ./backup.json    # Restore backup without changing bot keys
+bun run cli scrape                         # Trigger a live TGJU fetch
 ```
 
 ---
 
-### Tutorial 2: Changing the Listening Port
+## REST API Reference
 
-By default, the server binds to port `1718`. You can configure a custom port via the `PORT` environment variable:
+All `/api/rates`, `/api/rates/:symbol`, and `/api/convert` endpoints accept authentication via:
+1. Header: `X-API-Key: csk_...` (recommended)
+2. Header: `Authorization: Bearer csk_...`
+3. Query parameter: `?api_key=csk_...`
+4. Active WebUI `chandshod_session` cookie
 
-- **Linux / macOS (Bash / Zsh):**
-  ```bash
-  PORT=8080 npm start
-  ```
+### `GET /api/rates`
+Backward-compatible with v1.0 clients.
 
-- **Windows PowerShell:**
-  ```powershell
-  $env:PORT="8080"; npm start
-  ```
-
-- **Windows Command Prompt (CMD):**
-  ```cmd
-  set PORT=8080 && npm start
-  ```
-
----
-
-### Tutorial 3: Running 24/7 in Background with PM2 (Recommended for Production / VPS)
-
-For continuous operation on Linux/VPS servers with automatic restart on crashes or system reboots, use **PM2**:
-
-#### 1. Install PM2 Globally
-```bash
-npm install -g pm2
-```
-
-#### 2. Start the Scraper Daemon
-```bash
-pm2 start server.js --name "tgju-scraper"
-```
-
-#### 3. Manage the Process
-```bash
-# View process status
-pm2 status
-
-# Inspect real-time server logs
-pm2 logs tgju-scraper
-
-# Restart the process
-pm2 restart tgju-scraper
-
-# Stop the process
-pm2 stop tgju-scraper
-```
-
-#### 4. Configure Auto-start on System Reboot
-```bash
-pm2 save
-pm2 startup
-```
-
----
-
-### Tutorial 4: Running with systemd on Ubuntu / Debian
-
-Create a systemd service file:
-```bash
-sudo nano /etc/systemd/system/tgju-scraper.service
-```
-
-Paste the following configuration (replace `/path/to/chandshod` and `youruser` with your actual path and username):
-```ini
-[Unit]
-Description=TGJU Rates & Crypto Engine Scraper
-After=network.target
-
-[Service]
-Type=simple
-User=youruser
-WorkingDirectory=/path/to/chandshod
-ExecStart=/usr/bin/node server.js
-Restart=on-failure
-RestartSec=10
-Environment=NODE_ENV=production
-Environment=PORT=1718
-
-[Install]
-WantedBy=multi-user.target
-```
-
-Enable and start the service:
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable tgju-scraper
-sudo systemctl start tgju-scraper
-sudo systemctl status tgju-scraper
-```
-
----
-
-### Tutorial 5: Running with Docker
-
-Create a `Dockerfile` in the root directory:
-```dockerfile
-FROM node:20-alpine
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci --only=production
-COPY . .
-EXPOSE 1718
-VOLUME ["/app/data"]
-CMD ["node", "server.js"]
-```
-
-Build and run the container:
-```bash
-# Build the image
-docker build -t chandshod .
-
-# Run container with persistent data volume
-docker run -d \
-  --name chandshod \
-  -p 1718:1718 \
-  -v $(pwd)/data:/app/data \
-  --restart unless-stopped \
-  chandshod
-```
-
----
-
-### Tutorial 6: Building a Standalone Windows Executable (.exe)
-
-You can package **Chand Shod?** into a standalone `.exe` that runs on any 64-bit Windows machine **without requiring Node.js or npm installed**:
-
-#### 1. Compile the Executable
-Run the built-in packaging command (targets the verified pre-built `node18-win-x64` binary to avoid source compilation errors on Windows):
-```bash
-npm run build:exe
-```
-
-Or run directly with `pkg`:
-```bash
-npx @yao-pkg/pkg . --targets node18-win-x64 --output dist/chand-shod.exe
-```
-
-#### 2. Running the Binary
-- The output executable `dist/chand-shod.exe` contains the entire Node.js runtime, server backend, and embedded WebUI frontend.
-- Simply double-click `chand-shod.exe` or execute it from PowerShell / Command Prompt.
-- All persistent configuration files (`data/config.json`, `data/auth.json`, and rate snapshots) are automatically created and preserved in a `./data/` folder directly alongside the executable.
-- Access the WebUI at:
-  ```text
-  http://localhost:1718
-  ```
-
----
-
-## 🔒 Security & Authentication
-
-The engine features zero-dependency, production-grade security implemented with Node.js native `node:crypto`:
-
-### 1. WebUI Password Protection
-- **Default Password:** `admin`
-- On first visit, a full-screen login prompt is presented.
-- A yellow warning badge appears in the header whenever the default password (`admin`) is active.
-- **Change Password:** Navigate to the **API Keys & Security** tab in the WebUI to update the password, or call `POST /api/auth/change-password` directly.
-- Password hashes are computed using Node's cryptographic `scrypt` (`crypto.scryptSync(password, salt, 64)`) and verified using timing-safe comparisons (`crypto.timingSafeEqual`) to prevent side-channel timing attacks.
-
-### 2. API Key Enforcement for `/api/rates`
-All external consumers (Telegram bots, mobile apps, microservices, cron jobs) must provide a valid API key (`csk_...`) to access `/api/rates`.
-
-API keys can be supplied via any of the following methods:
-1. **HTTP Header (Recommended):** `X-API-Key: csk_...`
-2. **Authorization Header:** `Authorization: Bearer csk_...`
-3. **Query Parameter:** `?api_key=csk_...`
-
-> 💡 **WebUI Session Bypass:** If you are accessing `/api/rates` from an authenticated browser session, the server automatically recognizes your `chandshod_session` cookie and grants access without needing a separate API key.
-
-### 3. API Key Management
-Manage access keys in the **API Keys & Security** dashboard tab:
-- **Issue New Key:** Enter a label/description (e.g. `Telegram Rates Bot`) and click **Issue New Key**.
-- **One-Time Secret Reveal:** Keys are generated with 192 bits of entropy (`csk_` prefix + 48 hex characters). The full key is displayed **once** in a modal for copying. Stored keys are hashed with SHA-256 for maximum security.
-- **Revoke Key:** Instantly deactivate a key without losing historical request counts.
-- **Delete Key:** Permanently remove a key record.
-
----
-
-## 📡 REST API Reference
-
-### 1. Get Exchange Rates (`GET /api/rates`)
-
-Retrieves scraped financial rates. Requires an API key (or active WebUI session). By default, only items marked as `enabled` in the configuration/WebUI are returned.
-
-```http
-GET /api/rates
-X-API-Key: csk_your_api_key_here
-```
-
-#### Query Parameters:
-| Parameter | Type | Default | Description |
+| Query Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `api_key` | string | `null` | API key (alternative to `X-API-Key` or `Bearer` header). |
-| `all` | boolean | `false` | When `true`, returns all 71 items regardless of user toggle selections. |
-| `category` | string | `null` | Filter by category: `fiat`, `crypto`, or `gold`. |
-| `symbols` | string | `null` | Comma-separated list of symbols (e.g., `USD,BTC,GERAM18`). |
-| `format` | string | `full` | If `simple`, returns a lightweight key-value mapping of `{ SYMBOL: price }`. |
+| `all` | boolean | `false` | Return all 73 catalog items regardless of toggles |
+| `category` | string | `null` | Filter by comma-separated categories: `fiat`, `crypto`, `gold`, `coin` |
+| `symbols` | string | `null` | Comma-separated symbols, e.g. `USD,EUR,BTC,GERAM18` |
+| `format` | string | `full` | `full` (metadata objects) or `simple` (`{ SYMBOL: numericPrice }`) |
+| `api_key` | string | `null` | Optional query-string API key |
 
-#### Example: Standard Full Response (`format=full`)
+Example `format=full` response:
 ```json
 {
   "success": true,
-  "updated_at_utc": "2026-10-25T02:24:41.000Z",
-  "updated_at_tehran": "02:24:41",
   "stale": false,
   "unit": "toman",
-  "count": 32,
+  "updated_at_utc": "2026-12-29T00:15:00.000Z",
+  "updated_at_tehran": "03:45:00",
+  "count": 2,
   "rates": {
     "USD": {
       "code": "USD",
       "name": "دلار آمریکا",
       "name_en": "US Dollar",
       "category": "fiat",
-      "toman": 268500,
-      "rial": 2685000,
-      "high": 269000,
-      "low": 267800,
+      "subgroup": null,
+      "unit": "toman",
+      "toman": 82500,
+      "rial": 825000,
+      "usd": null,
       "change": 500,
-      "change_percent": 0.19,
+      "change_percent": 0.61,
       "direction": "high",
-      "market_time": "2026-10-25 18:42:00",
-      "unit": "toman"
+      "high": 82900,
+      "low": 81900,
+      "market_time": "2026-12-29 03:44:00",
+      "market_time_fa": "۰۳:۴۴",
+      "market_time_en": "03:44"
     },
     "BTC": {
       "code": "BTC",
       "name": "بیت‌کوین",
       "name_en": "Bitcoin",
       "category": "crypto",
-      "toman": 21434024200,
-      "rial": 214340242000,
-      "usd": 80397.69,
-      "high": 21500000000,
-      "low": 21200000000,
-      "change": 40513800,
-      "change_percent": 0.19,
+      "subgroup": null,
+      "unit": "toman",
+      "toman": 7837500000,
+      "rial": 78375000000,
+      "usd": 95000,
+      "change": 45000000,
+      "change_percent": 0.58,
       "direction": "high",
-      "market_time": "2026-10-25 01:30:44",
-      "unit": "toman"
+      "high": 7900000000,
+      "low": 7750000000,
+      "market_time": "2026-12-29 03:44:00",
+      "market_time_fa": "۰۳:۴۴",
+      "market_time_en": "03:44"
     }
   }
 }
 ```
 
-#### Example: Simple Format Response (`format=simple`)
-```http
-GET /api/rates?symbols=USD,EUR,USDT,BTC,GERAM18&format=simple
-```
+### `GET /api/rates/:symbol`
+Returns the single rate object for any symbol (e.g., `GET /api/rates/GERAM18`).
+
+### `GET /api/convert?from=USD&to=TOMAN&amount=100`
+Converts an amount between `TOMAN` (`IRT`), `RIAL` (`IRR`), `USD`, and any of the 73 supported fiat, crypto, gold, or coin symbols.
+
+### `GET /api/health`
+Public liveness and storage persistence endpoint used by Docker `HEALTHCHECK` and uptime monitors:
 ```json
 {
-  "success": true,
-  "updated_at_tehran": "02:24:41",
-  "updated_at_utc": "2026-10-25T02:24:41.000Z",
+  "ok": true,
+  "status": "healthy",
+  "version": "2.0.0",
+  "runtime": "daemon",
+  "storage": "sqlite",
+  "persistent": true,
   "stale": false,
-  "unit": "toman",
-  "count": 5,
-  "rates": {
-    "USD": 268500,
-    "EUR": 300650,
-    "USDT": 266496,
-    "BTC": 21434024200,
-    "GERAM18": 26063300
-  }
+  "ratesCount": 73,
+  "lastFetchedAtUtc": "2026-12-29T00:15:00.000Z",
+  "uptimeSeconds": 120
 }
 ```
 
----
+### `GET /api/openapi.json`
+Returns the OpenAPI 3.1 specification for every public and authenticated endpoint.
 
-### 2. Catalog of All Supported Items (`GET /api/items`)
-Returns the complete list of 71 assets along with their English and Persian names, categories, and current enabled status.
-```http
-GET /api/items
-```
-
----
-
-### 3. Update Configuration & Toggles (`POST /api/config`)
-Persists item output toggles, scrape intervals, and server parameters to `data/config.json`.
-
-#### Toggle a Single Item:
-```http
-POST /api/config
-Content-Type: application/json
-
-{
-  "itemCode": "GERAM24",
-  "enabled": false
-}
-```
-
-#### Bulk Update Multiple Items or Settings:
-```http
-POST /api/config
-Content-Type: application/json
-
-{
-  "scrapeIntervalSeconds": 30,
-  "autoScrape": true,
-  "enabledItems": {
-    "USD": true,
-    "BTC": true,
-    "GERAM18": true,
-    "GERAM24": false
-  }
-}
-```
+### Authenticated Control & Backup Endpoints (WebUI Session)
+- `GET /api/items`, `GET /api/config`, `POST /api/config`, `POST /api/scrape`, `GET /api/status`
+- `GET /api/auth/status`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/change-password`
+- `GET /api/auth/keys`, `POST /api/auth/keys`, `POST /api/auth/keys/:id/revoke`, `DELETE /api/auth/keys/:id`
+- `GET /api/admin/backup`, `POST /api/admin/restore`
+- `GET /api/logs`, `POST /api/logs/clear`, `GET /api/logs/stream` (SSE)
 
 ---
 
-### 4. Trigger Instant Manual Scrape (`POST /api/scrape`)
-Forces an immediate on-demand fetch from TGJU outside of the background interval timer:
-```http
-POST /api/scrape
+## Integration Samples
+
+### cURL
+```bash
+curl -s -H "X-API-Key: csk_your_api_key" \
+  "http://localhost:1718/api/rates?symbols=USD,USDT,BTC,GERAM18&format=simple"
 ```
 
----
-
-### 5. Engine Health & Status (`GET /api/status`)
-```http
-GET /api/status
-```
-Example response:
-```json
-{
-  "success": true,
-  "uptimeSeconds": 3600,
-  "isFetching": false,
-  "lastFetchedAtUtc": "2026-10-25T02:24:41.000Z",
-  "lastFetchedAtTehran": "02:24:41",
-  "fetchCount": 60,
-  "successCount": 60,
-  "failCount": 0,
-  "stale": false,
-  "totalRatesCount": 71,
-  "scrapeIntervalSeconds": 60,
-  "autoScrape": true
-}
-```
-
----
-
-### 6. Real-time Log Stream (`GET /api/logs/stream`)
-Connect via **Server-Sent Events (SSE)** to stream real-time scraping logs and rate update notifications.
-```http
-GET /api/logs/stream
-```
-
----
-
-## 💻 Integration Code Samples
-
-### Python Example
+### Python
 ```python
 import requests
 
-API_KEY = "csk_your_api_key_here"
-headers = {"X-API-Key": API_KEY}
-
-url = "http://localhost:1718/api/rates?symbols=USD,USDT,BTC,GERAM18&format=simple"
-response = requests.get(url, headers=headers)
-data = response.json()
-
-if data.get("success"):
-    rates = data.get("rates", {})
-    print(f"US Dollar: {rates.get('USD'):,} Tomans")
-    print(f"Tether (USDT): {rates.get('USDT'):,} Tomans")
-    print(f"Bitcoin: {rates.get('BTC'):,} Tomans")
-    print(f"18K Gold Gram: {rates.get('GERAM18'):,} Tomans")
+headers = {"X-API-Key": "csk_your_api_key"}
+res = requests.get(
+    "http://localhost:1718/api/convert",
+    params={"from": "USD", "to": "TOMAN", "amount": 100},
+    headers=headers,
+    timeout=10,
+)
+print(res.json())
 ```
 
-### Node.js (Fetch API) Example
-```javascript
-const API_KEY = 'csk_your_api_key_here';
-
-const res = await fetch('http://localhost:1718/api/rates?category=crypto', {
-  headers: {
-    'X-API-Key': API_KEY,
-  },
+### Bun / TypeScript
+```ts
+const res = await fetch('http://localhost:1718/api/rates?category=coin', {
+  headers: { 'X-API-Key': 'csk_your_api_key' },
 });
-const data = await res.json();
-
-for (const [code, item] of Object.entries(data.rates)) {
-  console.log(`${item.name_en} (${code}): ${item.toman?.toLocaleString()} Tomans | ${item.usd ? '$' + item.usd : ''}`);
-}
-```
-
-### cURL Example
-```bash
-# Pass API key via header
-curl -s -H "X-API-Key: csk_your_api_key_here" \
-  "http://localhost:1718/api/rates?symbols=USD,EUR,BTC,GERAM18" | jq .
-
-# Or pass via query parameter
-curl -s "http://localhost:1718/api/rates?api_key=csk_your_api_key_here&format=simple" | jq .
+console.log(await res.json());
 ```
 
 ---
 
-## 🛡 Credits & License
-- **Built by:** Genie ([@actually-genius](https://github.com/actually-genius))
+## Testing
+```bash
+bun test
+bun run typecheck
+```
+
+## Credits & License
+- **Built by:** Genie ([@actually-genius](https://github.com/actually-genius)) & [@itsarian](https://github.com/itsarian)
 - **Special thanks to:** V0R3X ([@V0R3X](https://t.me/V0R3X))
 
-Distributed under the MIT License.
+Licensed under the MIT License.

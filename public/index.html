@@ -3,523 +3,74 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Chand Shod? — Real-time Financial Rates & Crypto Engine</title>
+  <title>Chand Shod? | Financial Rates & Crypto Engine</title>
   <link rel="stylesheet" href="assets/fonts/fonts.css">
-  <link rel="stylesheet" href="styles.css?v=2.0">
+  <link rel="stylesheet" href="styles.css?v=3.0">
+  <link rel="stylesheet" href="classic.css?v=3.0">
 </head>
 <body class="dark-theme">
-  <!-- Top Navigation Bar -->
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
   <header class="app-header">
     <div class="header-left">
-      <a href="/" class="logo-group logo-link" id="brand-reload" title="Reload Chand Shod?">
-        <div class="logo-icon">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <a href="/" class="logo-link" id="brand-reload">
+        <span class="logo-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
             <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
           </svg>
-        </div>
-        <div class="logo-text">
-          <h1 class="brand-title brand-glitch" data-text="Chand Shod?">
-            <span class="brand-text">Chand Shod</span><span class="brand-q">?</span>
-            <span class="brand-fa" title="چند شد؟">چند شد؟</span>
+        </span>
+        <span class="logo-text">
+          <h1 class="brand-title">
+            <span>Chand Shod</span><span class="brand-q">?</span>
+            <span class="brand-fa" lang="fa">چند شد؟</span>
           </h1>
-          <span class="subtitle">Real-time FX, Cryptocurrency & Precious Metals Engine</span>
-        </div>
+          <span class="subtitle" data-i18n="brandSubtitle">Real-time FX, Crypto &amp; Precious Metals API Engine</span>
+        </span>
       </a>
     </div>
 
     <div class="header-center">
-      <div class="status-pill" id="status-pill">
-        <span class="status-dot"></span>
-        <span class="status-text" id="status-label">Connecting...</span>
+      <div class="status-pill" id="status-pill" role="status" aria-live="polite">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span class="status-text" id="status-label" data-i18n="statusConnecting">Connecting...</span>
       </div>
-      <div class="clock-display">
-        <span class="clock-badge">Tehran: <strong id="clock-tehran">--:--:--</strong></span>
-        <span class="clock-badge utc">UTC: <strong id="clock-utc">--:--:--</strong></span>
+      <div class="storage-pill" id="storage-pill" title="Active persistence engine">
+        <span id="storage-label">SQLite</span>
+      </div>
+      <div class="clock-display" aria-label="Server clocks">
+        <span class="clock-badge"><span data-i18n="tehranLabel">Tehran</span>: <strong id="clock-tehran">--:--:--</strong></span>
+        <span class="clock-badge clock-utc"><span data-i18n="utcLabel">UTC</span>: <strong id="clock-utc">--:--:--</strong></span>
       </div>
     </div>
 
     <div class="header-right">
-      <div id="default-pwd-badge" class="warning-badge hidden" title="Default password 'admin' is active! Click to change.">
-        <span>⚠️ Default Password In Use</span>
-      </div>
-      <div class="active-badge session-only hidden" id="header-active-badge" title="Number of items included in API responses">
+      <button type="button" id="default-pwd-badge" class="warning-btn hidden" data-i18n="defaultPwdWarning">
+        Default password active
+      </button>
+
+      <div class="active-badge session-only hidden" id="header-active-badge">
         <span id="enabled-count-badge">0 / 0</span>
-        <span class="label">Active in API</span>
+        <span class="label" data-i18n="activeInApi">Active in API</span>
       </div>
-      <button class="btn btn-primary session-only hidden" id="btn-scrape-now" title="Trigger immediate scrape">
-        <svg class="spin-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+
+      <button type="button" class="btn btn-primary session-only hidden" id="btn-scrape-now">
+        <svg class="spin-icon" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
           <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
         </svg>
-        <span>Scrape Now</span>
-      </button>
-      <button class="btn btn-secondary btn-sm session-only hidden" id="btn-logout" title="Log out of WebUI">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-          <polyline points="16 17 21 12 16 7"></polyline>
-          <line x1="21" y1="12" x2="9" y2="12"></line>
-        </svg>
-        <span>Logout</span>
-      </button>
-      <button class="btn btn-icon theme-toggle-btn" id="theme-toggle" title="Switch to Light Mode" aria-label="Toggle Theme">
-        <svg class="sun-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="5"></circle>
-          <line x1="12" y1="1" x2="12" y2="3"></line>
-          <line x1="12" y1="21" x2="12" y2="23"></line>
-          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-          <line x1="1" y1="12" x2="3" y2="12"></line>
-          <line x1="21" y1="12" x2="23" y2="12"></line>
-          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-        </svg>
-        <svg class="moon-icon hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-        </svg>
-      </button>
-    </div>
-  </header>
-
-  <!-- Main Container -->
-  <main class="main-container">
-    <!-- Quick Benchmark KPI Bar -->
-    <section class="kpi-banner">
-      <div class="kpi-card" data-code="USD">
-        <div class="kpi-header">
-          <span class="symbol">USD</span>
-          <span class="name">US Dollar</span>
-        </div>
-        <div class="kpi-value" id="kpi-usd">--</div>
-        <div class="kpi-sub" id="kpi-usd-sub">-- Tomans</div>
-      </div>
-      <div class="kpi-card" data-code="USDT">
-        <div class="kpi-header">
-          <span class="symbol">USDT</span>
-          <span class="name">Tether USDT</span>
-        </div>
-        <div class="kpi-value" id="kpi-usdt">--</div>
-        <div class="kpi-sub" id="kpi-usdt-sub">-- Tomans</div>
-      </div>
-      <div class="kpi-card" data-code="BTC">
-        <div class="kpi-header">
-          <span class="symbol">BTC</span>
-          <span class="name">Bitcoin</span>
-        </div>
-        <div class="kpi-value" id="kpi-btc">--</div>
-        <div class="kpi-sub" id="kpi-btc-sub">-- USD / Tomans</div>
-      </div>
-      <div class="kpi-card" data-code="GERAM18">
-        <div class="kpi-header">
-          <span class="symbol">GERAM18</span>
-          <span class="name">18K Gold Gram</span>
-        </div>
-        <div class="kpi-value" id="kpi-geram18">--</div>
-        <div class="kpi-sub" id="kpi-geram18-sub">-- Tomans</div>
-      </div>
-      <div class="kpi-card" data-code="SEKEE">
-        <div class="kpi-header">
-          <span class="symbol">SEKEE</span>
-          <span class="name">Emami Gold Coin</span>
-        </div>
-        <div class="kpi-value" id="kpi-sekee">--</div>
-        <div class="kpi-sub" id="kpi-sekee-sub">-- Tomans</div>
-      </div>
-      <div class="kpi-card" data-code="TON">
-        <div class="kpi-header">
-          <span class="symbol">TON / GRAM</span>
-          <span class="name">Toncoin / Gram</span>
-        </div>
-        <div class="kpi-value" id="kpi-ton">--</div>
-        <div class="kpi-sub" id="kpi-ton-sub">-- Tomans</div>
-      </div>
-    </section>
-
-    <!-- Navigation Tabs -->
-    <div class="tab-nav">
-      <button class="tab-btn active" data-tab="tab-rates">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <rect x="3" y="3" width="7" height="7"></rect>
-          <rect x="14" y="3" width="7" height="7"></rect>
-          <rect x="14" y="14" width="7" height="7"></rect>
-          <rect x="3" y="14" width="7" height="7"></rect>
-        </svg>
-        <span>Rates & API Output Selection</span>
-        <span class="tab-badge" id="tab-rates-count">0</span>
+        <span data-i18n="scrapeNow">Scrape Now</span>
       </button>
 
-      <button class="tab-btn" data-tab="tab-tester">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="4 17 10 11 4 5"></polyline>
-          <line x1="12" y1="19" x2="20" y2="19"></line>
-        </svg>
-        <span>Live API Tester</span>
-      </button>
+      <div class="header-switches">
+        <button type="button" class="btn btn-secondary btn-compact" id="lang-toggle" aria-label="Switch language">
+          <span id="lang-toggle-label">فا</span>
+        </button>
 
-      <button class="tab-btn" data-tab="tab-logs">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-          <polyline points="14 2 14 8 20 8"></polyline>
-          <line x1="16" y1="13" x2="8" y2="13"></line>
-          <line x1="16" y1="17" x2="8" y2="17"></line>
-          <polyline points="10 9 9 9 8 9"></polyline>
-        </svg>
-        <span>Live Logs Stream (SSE)</span>
-        <span class="tab-badge pulse" id="tab-logs-badge">LIVE</span>
-      </button>
+        <button type="button" class="btn btn-secondary btn-compact" id="ui-style-toggle" aria-pressed="false" title="Switch between Financial Terminal UI and Classic UI">
+          <span id="ui-style-label" data-i18n="uiClassic">Classic UI</span>
+        </button>
 
-      <button class="tab-btn" data-tab="tab-settings">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="3"></circle>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-        </svg>
-        <span>Scraper Settings</span>
-      </button>
-
-      <button class="tab-btn" data-tab="tab-security">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-        </svg>
-        <span>API Keys & Security</span>
-        <span class="tab-badge" id="tab-keys-count">0</span>
-      </button>
-    </div>
-
-    <!-- TAB 1: RATES & SELECTION -->
-    <section class="tab-content active" id="tab-rates">
-      <h2 class="sr-only">Rates & Asset Catalog</h2>
-      <!-- Controls & Filter Toolbar -->
-      <div class="toolbar">
-        <div class="toolbar-search">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-          </svg>
-          <input type="text" id="rates-search-input" placeholder="Search by symbol, English or Persian name (e.g., USD, Bitcoin, Gram, Gold)...">
-        </div>
-
-        <div class="toolbar-categories">
-          <select id="category-select" class="form-input category-select-dropdown" aria-label="Filter by Category">
-            <option value="all">📁 All Categories (71 Items)</option>
-            <option value="fiat">💵 Fiat Currencies</option>
-            <option value="crypto">🪙 Cryptocurrencies</option>
-            <option value="gold">🥇 Gold & Bullion</option>
-            <option value="coin">🪙 Coins & Bubbles</option>
-            <option value="enabled">⚡ Active in API Only</option>
-          </select>
-          <button class="cat-chip active" data-category="all">All Items</button>
-          <button class="cat-chip" data-category="fiat">Fiat Currencies</button>
-          <button class="cat-chip" data-category="crypto">Cryptocurrencies</button>
-          <button class="cat-chip" data-category="gold">Gold & Bullion</button>
-          <button class="cat-chip" data-category="coin">Coins & Bubbles</button>
-          <button class="cat-chip" data-category="enabled">Active in API Only</button>
-        </div>
-
-        <div class="toolbar-actions">
-          <button class="btn btn-secondary btn-sm" id="btn-enable-all">Select All</button>
-          <button class="btn btn-secondary btn-sm" id="btn-disable-all">Deselect All</button>
-        </div>
-      </div>
-
-      <!-- Bulk Quick Actions Bar -->
-      <div class="quick-toggles-bar">
-        <span class="quick-label">Bulk API output toggles:</span>
-        <button class="btn-link" id="btn-toggle-fiat-all">Enable All Fiats</button>
-        <span class="sep">•</span>
-        <button class="btn-link" id="btn-toggle-crypto-all">Enable All Cryptos</button>
-        <span class="sep">•</span>
-        <button class="btn-link" id="btn-toggle-gold-all">Enable All Gold</button>
-        <span class="sep">•</span>
-        <button class="btn-link" id="btn-toggle-coin-all">Enable All Coins</button>
-      </div>
-
-      <!-- Rates Grid -->
-      <div class="rates-grid" id="rates-grid">
-        <!-- Rendered dynamically -->
-      </div>
-    </section>
-
-    <!-- TAB 2: API TESTER -->
-    <section class="tab-content" id="tab-tester">
-      <div class="tester-layout">
-        <!-- Tester Left: Request Configurator -->
-        <div class="tester-controls-card">
-          <h2>Live REST API Tester</h2>
-          <p class="desc">Preview live JSON responses returned to your applications, Telegram bots, or external microservices.</p>
-
-          <div class="form-group">
-            <label for="tester-preset-select">Preset Endpoints:</label>
-            <select id="tester-preset-select" class="form-input">
-              <option value="/api/rates" selected>Active Items Only (Default) — /api/rates</option>
-              <option value="/api/rates?all=true">All 71 Items — /api/rates?all=true</option>
-              <option value="/api/rates?category=crypto">Cryptocurrencies Only — /api/rates?category=crypto</option>
-              <option value="/api/rates?category=gold">Gold & Bullion Only — /api/rates?category=gold</option>
-              <option value="/api/rates?category=fiat">Fiat Currencies Only — /api/rates?category=fiat</option>
-              <option value="/api/rates?category=coin">Coins & Bubbles Only — /api/rates?category=coin</option>
-              <option value="/api/rates?symbols=USD,EUR,USDT,BTC,GERAM18">Selected Benchmark Symbols — /api/rates?symbols=...</option>
-              <option value="/api/rates?format=simple">Simple Numeric Values — /api/rates?format=simple</option>
-            </select>
-            <div class="preset-buttons">
-              <button class="btn btn-secondary btn-sm preset-btn" data-url="/api/rates">Active</button>
-              <button class="btn btn-secondary btn-sm preset-btn" data-url="/api/rates?all=true">All 71</button>
-              <button class="btn btn-secondary btn-sm preset-btn" data-url="/api/rates?category=crypto">Crypto</button>
-              <button class="btn btn-secondary btn-sm preset-btn" data-url="/api/rates?category=gold">Gold</button>
-              <button class="btn btn-secondary btn-sm preset-btn" data-url="/api/rates?symbols=USD,EUR,USDT,BTC,GERAM18">Selected</button>
-              <button class="btn btn-secondary btn-sm preset-btn" data-url="/api/rates?format=simple">Simple</button>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label for="tester-key-select">Authentication Method:</label>
-            <select id="tester-key-select" class="form-input">
-              <option value="session">WebUI Admin Session (Automatic Cookie / Bearer)</option>
-            </select>
-            <span class="field-hint">Select an issued API key to test external authentication headers and snippets.</span>
-          </div>
-
-          <div class="form-group">
-            <label for="tester-url-input">Endpoint URL:</label>
-            <div class="url-input-group">
-              <select id="tester-method-select" class="method-tag-select" aria-label="HTTP Method">
-                <option value="GET" selected>GET</option>
-                <option value="POST">POST</option>
-                <option value="HEAD">HEAD</option>
-                <option value="OPTIONS">OPTIONS</option>
-              </select>
-              <input type="text" id="tester-url-input" class="form-input ltr" value="/api/rates">
-              <button class="btn btn-primary" id="btn-send-test">Send Request</button>
-            </div>
-          </div>
-
-          <!-- Integration Examples -->
-          <div class="integration-guide">
-            <h3>Client Integration Code:</h3>
-            <div class="code-tabs">
-              <button class="code-tab-btn active" data-lang="curl">cURL</button>
-              <button class="code-tab-btn" data-lang="python">Python</button>
-              <button class="code-tab-btn" data-lang="js">Node.js</button>
-            </div>
-            <pre class="code-snippet ltr"><code id="code-snippet-box">curl -X GET http://localhost:1718/api/rates</code></pre>
-          </div>
-        </div>
-
-        <!-- Tester Right: Live Response Viewer -->
-        <div class="tester-response-card">
-          <div class="response-header">
-            <div class="response-meta">
-              <span>Status: <strong id="res-status" class="res-status-badge">---</strong></span>
-              <span>Latency: <strong id="res-time">---</strong></span>
-              <span>Rates Count: <strong id="res-count">---</strong></span>
-            </div>
-            <div class="response-actions">
-              <button class="btn btn-secondary btn-sm" id="btn-copy-json">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                </svg>
-                <span>Copy JSON</span>
-              </button>
-            </div>
-          </div>
-          <pre class="response-viewer ltr"><code id="response-code-box">// Click "Send Request" to test endpoint and view live JSON output.</code></pre>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 3: LIVE LOGS -->
-    <section class="tab-content" id="tab-logs">
-      <div class="logs-card">
-        <div class="logs-header">
-          <div class="logs-title">
-            <span class="live-dot"></span>
-            <h2>Real-Time Scraper Logs & Event Stream (SSE)</h2>
-          </div>
-          <div class="logs-controls">
-            <select id="log-filter-select" class="form-input log-filter-dropdown" aria-label="Filter Log Level">
-              <option value="all" selected>All Levels (Verbose)</option>
-              <option value="success">✅ Success Only</option>
-              <option value="info">ℹ️ Info Only</option>
-              <option value="warn">⚠️ Warnings Only</option>
-              <option value="error">❌ Errors Only</option>
-            </select>
-            <div class="logs-filter-group">
-              <button class="log-filter-btn active" data-filter="all">All</button>
-              <button class="log-filter-btn" data-filter="success">Success</button>
-              <button class="log-filter-btn" data-filter="info">Info</button>
-              <button class="log-filter-btn" data-filter="warn">Warn</button>
-              <button class="log-filter-btn" data-filter="error">Error</button>
-            </div>
-            <button class="btn btn-secondary btn-sm" id="btn-pause-logs">Pause Scroll</button>
-            <button class="btn btn-secondary btn-sm" id="btn-clear-logs">Clear Logs</button>
-          </div>
-        </div>
-
-        <div class="terminal-container" id="terminal-box">
-          <div class="terminal-logs" id="terminal-logs">
-            <!-- Streamed in real-time -->
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 4: SETTINGS -->
-    <section class="tab-content" id="tab-settings">
-      <div class="settings-card">
-        <h2>TGJU Engine & Background Scraper Settings</h2>
-        <p class="desc">Settings are saved to <code>data/config.json</code> and persist across server restarts.</p>
-
-        <form id="settings-form">
-          <div class="form-row">
-            <div class="form-group">
-              <label for="setting-interval">Automatic Scrape Interval (seconds):</label>
-              <select id="setting-interval" class="form-input">
-                <option value="10">Every 10 seconds (Fast)</option>
-                <option value="30">Every 30 seconds</option>
-                <option value="60" selected>Every 60 seconds (Standard default)</option>
-                <option value="120">Every 2 minutes</option>
-                <option value="300">Every 5 minutes</option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label for="setting-auto-scrape">Background Scraper Status:</label>
-              <select id="setting-auto-scrape" class="form-input">
-                <option value="true" selected>Enabled (Automatic background scraping)</option>
-                <option value="false">Disabled (Manual scrape only)</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label for="setting-url">TGJU Source Node URL:</label>
-            <input type="text" id="setting-url" class="form-input ltr" value="https://call4.tgju.org/ajax.json">
-            <span class="field-hint">Default endpoint is https://call4.tgju.org/ajax.json (nodes call1 through call4 available).</span>
-          </div>
-
-          <div class="form-actions">
-            <button type="submit" class="btn btn-primary" id="btn-save-settings">Save Settings</button>
-            <span id="settings-save-alert" class="save-feedback"></span>
-          </div>
-        </form>
-      </div>
-    </section>
-
-    <!-- TAB 5: API KEYS & SECURITY -->
-    <section class="tab-content" id="tab-security">
-      <div class="security-layout">
-        <!-- Card 1: API Key Management -->
-        <div class="settings-card security-card">
-          <div class="card-header-row">
-            <div>
-              <h2>API Access Keys</h2>
-              <p class="desc">Issue, monitor, and revoke API keys for external applications, Telegram bots, and automated trading microservices.</p>
-            </div>
-          </div>
-
-          <form id="issue-key-form" class="issue-key-form">
-            <div class="form-group" style="flex: 1; margin-bottom: 0;">
-              <label for="new-key-name">Key Name / Consumer Description:</label>
-              <input type="text" id="new-key-name" class="form-input" placeholder="e.g. Telegram Rates Bot, Trading Microservice, Mobile App" required>
-            </div>
-            <button type="submit" class="btn btn-primary" id="btn-issue-key">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <line x1="12" y1="5" x2="12" y2="19"></line>
-                <line x1="5" y1="12" x2="19" y2="12"></line>
-              </svg>
-              <span>Issue New Key</span>
-            </button>
-          </form>
-
-          <div class="table-container">
-            <table class="data-table" id="keys-table">
-              <thead>
-                <tr>
-                  <th>Name / Label</th>
-                  <th>Key Prefix</th>
-                  <th>Status</th>
-                  <th>Created</th>
-                  <th>Last Used</th>
-                  <th>Total Requests</th>
-                  <th style="text-align: right;">Actions</th>
-                </tr>
-              </thead>
-              <tbody id="keys-table-body">
-                <tr>
-                  <td colspan="7" class="table-empty">Loading API keys...</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- Card 2: WebUI Admin Password Protection -->
-        <div class="settings-card security-card">
-          <h2>WebUI Administrator Password Protection</h2>
-          <p class="desc">The WebUI is password-protected to safeguard scraper configurations and rates toggles. (Default password: <code>admin</code>)</p>
-
-          <div id="pwd-card-warning" class="security-alert-box hidden">
-            <div class="alert-icon">⚠️</div>
-            <div class="alert-content">
-              <strong>Security Recommendation:</strong>
-              <p>You are currently using the default administrator password (<code>admin</code>). Please change it to a personal secret below.</p>
-            </div>
-          </div>
-
-          <form id="change-password-form">
-            <div class="form-group">
-              <label for="pwd-current">Current Password:</label>
-              <div class="password-input-group">
-                <input type="password" id="pwd-current" class="form-input" placeholder="Enter current password (default: admin)" required autocomplete="current-password">
-                <button type="button" class="btn-toggle-eye" data-target="pwd-current" title="Show/Hide">👁️</button>
-              </div>
-            </div>
-
-            <div class="form-row">
-              <div class="form-group">
-                <label for="pwd-new">New Password:</label>
-                <div class="password-input-group">
-                  <input type="password" id="pwd-new" class="form-input" placeholder="Minimum 4 characters" minlength="4" required autocomplete="new-password">
-                  <button type="button" class="btn-toggle-eye" data-target="pwd-new" title="Show/Hide">👁️</button>
-                </div>
-              </div>
-
-              <div class="form-group">
-                <label for="pwd-confirm">Confirm New Password:</label>
-                <div class="password-input-group">
-                  <input type="password" id="pwd-confirm" class="form-input" placeholder="Re-type new password" minlength="4" required autocomplete="new-password">
-                  <button type="button" class="btn-toggle-eye" data-target="pwd-confirm" title="Show/Hide">👁️</button>
-                </div>
-              </div>
-            </div>
-
-            <div class="form-actions">
-              <button type="submit" class="btn btn-primary" id="btn-submit-change-pwd">Update Password</button>
-              <span id="pwd-change-feedback" class="save-feedback"></span>
-            </div>
-          </form>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- Application Footer -->
-  <footer class="app-footer">
-    <div class="footer-container">
-      <div class="footer-brand">
-        <span class="footer-logo">Chand Shod<span class="brand-q">?</span></span>
-        <span class="footer-tagline">Real-time Rates Engine</span>
-      </div>
-      <div class="footer-credits">
-        <span>built by <a href="https://github.com/actually-genius" target="_blank" rel="noopener noreferrer" class="footer-link">Genie</a>, special thanks to <a href="https://t.me/V0R3X" target="_blank" rel="noopener noreferrer" class="footer-link">V0R3X</a></span>
-      </div>
-    </div>
-  </footer>
-
-  <!-- Modal 1: Login Modal Overlay -->
-  <div id="login-modal" class="auth-modal-overlay">
-    <div class="auth-modal-card">
-      <div class="auth-modal-header">
-        <button type="button" class="btn btn-icon theme-toggle-btn auth-theme-toggle" title="Switch Theme" aria-label="Toggle Theme">
-          <svg class="sun-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <button type="button" class="btn btn-icon theme-toggle-btn" id="theme-toggle" aria-label="Switch to Light Mode">
+          <svg class="sun-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="5"></circle>
             <line x1="12" y1="1" x2="12" y2="3"></line>
             <line x1="12" y1="21" x2="12" y2="23"></line>
@@ -530,75 +81,530 @@
             <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
             <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
           </svg>
-          <svg class="moon-icon hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <svg class="moon-icon hidden" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
           </svg>
         </button>
-        <div class="auth-lock-icon">
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-          </svg>
+      </div>
+
+      <button type="button" class="btn btn-secondary btn-compact session-only hidden" id="btn-logout">
+        <span data-i18n="logout">Logout</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main-content" class="main-container">
+    <section class="kpi-banner" aria-label="Benchmark rates">
+      <div class="kpi-card" data-code="USD">
+        <div class="kpi-header">
+          <span class="symbol">USD</span>
+          <span class="name">US Dollar</span>
         </div>
-        <h2 class="brand-title brand-glitch-sm" data-text="Chand Shod?">Chand Shod<span class="brand-q">?</span></h2>
-        <p>Administrator Authentication Required</p>
+        <div class="kpi-value" id="kpi-usd">--</div>
+        <div class="kpi-sub" id="kpi-usd-sub">--</div>
+      </div>
+      <div class="kpi-card" data-code="USDT">
+        <div class="kpi-header">
+          <span class="symbol">USDT</span>
+          <span class="name">Tether USDT</span>
+        </div>
+        <div class="kpi-value" id="kpi-usdt">--</div>
+        <div class="kpi-sub" id="kpi-usdt-sub">--</div>
+      </div>
+      <div class="kpi-card" data-code="BTC">
+        <div class="kpi-header">
+          <span class="symbol">BTC</span>
+          <span class="name">Bitcoin</span>
+        </div>
+        <div class="kpi-value" id="kpi-btc">--</div>
+        <div class="kpi-sub" id="kpi-btc-sub">--</div>
+      </div>
+      <div class="kpi-card" data-code="GERAM18">
+        <div class="kpi-header">
+          <span class="symbol">GERAM18</span>
+          <span class="name">18K Gold Gram</span>
+        </div>
+        <div class="kpi-value" id="kpi-geram18">--</div>
+        <div class="kpi-sub" id="kpi-geram18-sub">--</div>
+      </div>
+      <div class="kpi-card" data-code="SEKEE">
+        <div class="kpi-header">
+          <span class="symbol">SEKEE</span>
+          <span class="name">Emami Coin</span>
+        </div>
+        <div class="kpi-value" id="kpi-sekee">--</div>
+        <div class="kpi-sub" id="kpi-sekee-sub">--</div>
+      </div>
+      <div class="kpi-card" data-code="TON">
+        <div class="kpi-header">
+          <span class="symbol">TON</span>
+          <span class="name">Toncoin / Gram</span>
+        </div>
+        <div class="kpi-value" id="kpi-ton">--</div>
+        <div class="kpi-sub" id="kpi-ton-sub">--</div>
+      </div>
+    </section>
+
+    <section class="converter-strip" aria-label="Quick asset converter">
+      <form id="converter-form" class="converter-form">
+        <span class="converter-title" data-i18n="converterTitle">Quick Converter</span>
+        <div class="converter-field">
+          <label for="conv-amount" data-i18n="converterAmount">Amount</label>
+          <input type="number" id="conv-amount" class="form-input mono-input" value="100" min="0" step="any" required>
+        </div>
+        <div class="converter-field">
+          <label for="conv-from" data-i18n="converterFrom">From</label>
+          <select id="conv-from" class="form-input">
+            <option value="USD" selected>USD</option>
+            <option value="EUR">EUR</option>
+            <option value="USDT">USDT</option>
+            <option value="BTC">BTC</option>
+            <option value="GERAM18">GERAM18</option>
+            <option value="SEKEE">SEKEE</option>
+            <option value="TOMAN">TOMAN</option>
+            <option value="RIAL">RIAL</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-icon" id="btn-conv-swap" aria-label="Swap assets">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="17 1 21 5 17 9"></polyline>
+            <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+            <polyline points="7 23 3 19 7 15"></polyline>
+            <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+          </svg>
+        </button>
+        <div class="converter-field">
+          <label for="conv-to" data-i18n="converterTo">To</label>
+          <select id="conv-to" class="form-input">
+            <option value="TOMAN" selected>TOMAN</option>
+            <option value="RIAL">RIAL</option>
+            <option value="USD">USD</option>
+            <option value="USDT">USDT</option>
+            <option value="EUR">EUR</option>
+            <option value="BTC">BTC</option>
+            <option value="GERAM18">GERAM18</option>
+            <option value="SEKEE">SEKEE</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary" id="btn-conv-run" data-i18n="converterSubmit">Convert</button>
+        <output id="conv-result" class="converter-output" for="conv-amount conv-from conv-to" data-i18n="converterPlaceholder">
+          Enter amount and click Convert
+        </output>
+      </form>
+    </section>
+
+    <nav class="tab-nav" role="tablist" aria-label="Dashboard sections">
+      <button type="button" class="tab-btn active" role="tab" aria-selected="true" aria-controls="tab-rates" id="btn-tab-rates" data-tab="tab-rates">
+        <span data-i18n="tabRates">Rates &amp; Output</span>
+        <span class="tab-badge" id="tab-rates-count">0</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-tester" id="btn-tab-tester" data-tab="tab-tester">
+        <span data-i18n="tabTester">API Tester</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-logs" id="btn-tab-logs" data-tab="tab-logs">
+        <span data-i18n="tabLogs">Live Logs</span>
+        <span class="tab-badge" id="tab-logs-badge">SSE</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-settings" id="btn-tab-settings" data-tab="tab-settings">
+        <span data-i18n="tabSettings">Settings</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-security" id="btn-tab-security" data-tab="tab-security">
+        <span data-i18n="tabSecurity">API Keys &amp; Security</span>
+        <span class="tab-badge" id="tab-keys-count">0</span>
+      </button>
+    </nav>
+
+    <!-- Tab 1: Rates & Selection -->
+    <section class="tab-content active" id="tab-rates" role="tabpanel" aria-labelledby="btn-tab-rates">
+      <h2 class="sr-only" data-i18n="tabRates">Rates &amp; Output</h2>
+
+      <div class="toolbar">
+        <div class="toolbar-search">
+          <label for="rates-search-input" class="sr-only">Search rates</label>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="search" id="rates-search-input" data-i18n-placeholder="searchPlaceholder" placeholder="Search symbol, English or Persian name (USD, BTC, GERAM18)...">
+        </div>
+
+        <div class="toolbar-categories" role="group" aria-label="Category filters">
+          <button type="button" class="cat-chip active" data-category="all" data-i18n="catAll">All</button>
+          <button type="button" class="cat-chip" data-category="fiat" data-i18n="catFiat">Fiat</button>
+          <button type="button" class="cat-chip" data-category="crypto" data-i18n="catCrypto">Crypto</button>
+          <button type="button" class="cat-chip" data-category="gold" data-i18n="catGold">Gold</button>
+          <button type="button" class="cat-chip" data-category="coin" data-i18n="catCoin">Coins</button>
+          <button type="button" class="cat-chip" data-category="enabled" data-i18n="catEnabled">Active Only</button>
+        </div>
+
+        <div class="toolbar-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-enable-all" data-i18n="selectAll">Select All</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-disable-all" data-i18n="deselectAll">Deselect All</button>
+        </div>
+      </div>
+
+      <div class="quick-toggles-bar">
+        <span class="quick-label" data-i18n="bulkLabel">Enable category:</span>
+        <button type="button" class="btn-link" id="btn-toggle-fiat-all" data-i18n="bulkFiat">All Fiats</button>
+        <span class="sep" aria-hidden="true">/</span>
+        <button type="button" class="btn-link" id="btn-toggle-crypto-all" data-i18n="bulkCrypto">All Cryptos</button>
+        <span class="sep" aria-hidden="true">/</span>
+        <button type="button" class="btn-link" id="btn-toggle-gold-all" data-i18n="bulkGold">All Gold</button>
+        <span class="sep" aria-hidden="true">/</span>
+        <button type="button" class="btn-link" id="btn-toggle-coin-all" data-i18n="bulkCoin">All Coins</button>
+      </div>
+
+      <div class="rates-grid" id="rates-grid">
+        <div class="state-box" data-i18n="loadingRates">Loading market catalog and latest rates...</div>
+      </div>
+    </section>
+
+    <!-- Tab 2: API Tester -->
+    <section class="tab-content" id="tab-tester" role="tabpanel" aria-labelledby="btn-tab-tester">
+      <div class="tester-layout">
+        <div class="panel-card">
+          <h2 data-i18n="testerTitle">Live REST API Tester</h2>
+          <p class="desc" data-i18n="testerDesc">Inspect real JSON payloads returned to external bots, scripts, and services.</p>
+
+          <div class="form-group">
+            <label for="tester-preset-select" data-i18n="testerPreset">Preset Endpoint</label>
+            <select id="tester-preset-select" class="form-input">
+              <option value="/api/rates" selected>Active Items Only: /api/rates</option>
+              <option value="/api/rates?all=true">All Catalog Items: /api/rates?all=true</option>
+              <option value="/api/rates?category=crypto">Cryptocurrencies: /api/rates?category=crypto</option>
+              <option value="/api/rates?category=gold">Gold &amp; Metals: /api/rates?category=gold</option>
+              <option value="/api/rates?category=coin">Coins &amp; Bubbles: /api/rates?category=coin</option>
+              <option value="/api/rates?symbols=USD,EUR,USDT,BTC,GERAM18">Selected Symbols: /api/rates?symbols=...</option>
+              <option value="/api/rates?format=simple">Simple Map: /api/rates?format=simple</option>
+              <option value="/api/rates/USD">Single Asset: /api/rates/USD</option>
+              <option value="/api/convert?from=USD&amp;to=TOMAN&amp;amount=100">Convert 100 USD to Toman: /api/convert</option>
+              <option value="/api/health">Public Healthcheck: /api/health</option>
+              <option value="/api/openapi.json">OpenAPI 3.1 Spec: /api/openapi.json</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="tester-key-select" data-i18n="testerAuth">Authentication Method</label>
+            <select id="tester-key-select" class="form-input">
+              <option value="session" data-i18n="testerAuthSession">Active WebUI Session Cookie</option>
+              <option value="manual" data-i18n="testerAuthManual">Custom API Key Header (X-API-Key)</option>
+            </select>
+          </div>
+
+          <div class="form-group hidden" id="tester-manual-key-group">
+            <label for="tester-manual-key-input" data-i18n="testerManualKeyLabel">Paste API Key (csk_...)</label>
+            <input type="text" id="tester-manual-key-input" class="form-input ltr mono-input" data-i18n-placeholder="testerManualKeyPlaceholder" placeholder="csk_...">
+          </div>
+
+          <div class="form-group">
+            <label for="tester-url-input" data-i18n="testerEndpoint">Request URL</label>
+            <div class="url-input-group">
+              <select id="tester-method-select" class="method-select" aria-label="HTTP method">
+                <option value="GET" selected>GET</option>
+                <option value="POST">POST</option>
+                <option value="HEAD">HEAD</option>
+              </select>
+              <input type="text" id="tester-url-input" class="form-input ltr mono-input" value="/api/rates">
+              <button type="button" class="btn btn-primary" id="btn-send-test" data-i18n="testerSend">Send Request</button>
+            </div>
+          </div>
+
+          <div class="integration-guide">
+            <h3 data-i18n="testerSnippets">Client Integration Snippets</h3>
+            <div class="code-tabs">
+              <button type="button" class="code-tab-btn active" data-lang="curl">cURL</button>
+              <button type="button" class="code-tab-btn" data-lang="python">Python</button>
+              <button type="button" class="code-tab-btn" data-lang="js">Bun / JS</button>
+            </div>
+            <pre class="code-snippet ltr"><code id="code-snippet-box">curl -X GET "http://localhost:1718/api/rates"</code></pre>
+          </div>
+        </div>
+
+        <div class="panel-card tester-response-card">
+          <div class="response-header">
+            <div class="response-meta">
+              <span><span data-i18n="testerStatus">Status</span>: <strong id="res-status" class="mono-val">--</strong></span>
+              <span><span data-i18n="testerLatency">Latency</span>: <strong id="res-time" class="mono-val">--</strong></span>
+              <span><span data-i18n="testerCount">Items</span>: <strong id="res-count" class="mono-val">--</strong></span>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-json" data-i18n="testerCopy">Copy JSON</button>
+          </div>
+          <pre class="response-viewer ltr"><code id="response-code-box" data-i18n="testerInitialOutput">// Select a preset or enter a path, then click Send Request.</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 3: Live Logs -->
+    <section class="tab-content" id="tab-logs" role="tabpanel" aria-labelledby="btn-tab-logs">
+      <div class="panel-card logs-card">
+        <div class="logs-header">
+          <div class="logs-title">
+            <span class="live-dot" aria-hidden="true"></span>
+            <h2 data-i18n="logsTitle">Scraper Logs &amp; Event Stream</h2>
+          </div>
+          <div class="logs-controls">
+            <div class="logs-filter-group" role="group" aria-label="Log level filter">
+              <button type="button" class="log-filter-btn active" data-filter="all" data-i18n="logsAll">All</button>
+              <button type="button" class="log-filter-btn" data-filter="success" data-i18n="logsSuccess">Success</button>
+              <button type="button" class="log-filter-btn" data-filter="info" data-i18n="logsInfo">Info</button>
+              <button type="button" class="log-filter-btn" data-filter="warn" data-i18n="logsWarn">Warn</button>
+              <button type="button" class="log-filter-btn" data-filter="error" data-i18n="logsError">Error</button>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-pause-logs" data-i18n="logsPause">Pause Scroll</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-logs" data-i18n="logsClear">Clear Logs</button>
+          </div>
+        </div>
+
+        <div id="logs-serverless-note" class="notice-banner hidden" data-i18n="logsServerlessNote">
+          Serverless mode active: background polling is replaced by on-demand cached refreshes.
+        </div>
+
+        <div class="terminal-container" id="terminal-box">
+          <div class="terminal-logs" id="terminal-logs">
+            <div class="state-box" data-i18n="logsEmpty">No log entries yet. Trigger a scrape or wait for the next interval.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 4: Settings -->
+    <section class="tab-content" id="tab-settings" role="tabpanel" aria-labelledby="btn-tab-settings">
+      <div class="settings-grid">
+        <div class="panel-card">
+          <h2 data-i18n="settingsTitle">Scraper &amp; Persistence Settings</h2>
+          <p class="desc" data-i18n="settingsDesc">Changes persist automatically in your active storage engine across restarts.</p>
+
+          <form id="settings-form">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="setting-interval" data-i18n="settingInterval">Automatic Scrape Interval</label>
+                <select id="setting-interval" class="form-input">
+                  <option value="10">10s</option>
+                  <option value="30">30s</option>
+                  <option value="60" selected>60s (Default)</option>
+                  <option value="120">120s (2 min)</option>
+                  <option value="300">300s (5 min)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="setting-auto-scrape" data-i18n="settingAutoScrape">Background Scraper Loop</label>
+                <select id="setting-auto-scrape" class="form-input">
+                  <option value="true" selected data-i18n="settingAutoEnabled">Enabled (Continuous daemon polling)</option>
+                  <option value="false" data-i18n="settingAutoDisabled">Disabled (Manual or on-demand only)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="setting-url" data-i18n="settingTgjuNode">Official TGJU Primary Node</label>
+              <select id="setting-url" class="form-input ltr mono-input">
+                <option value="https://call4.tgju.org/ajax.json">https://call4.tgju.org/ajax.json</option>
+                <option value="https://call1.tgju.org/ajax.json">https://call1.tgju.org/ajax.json</option>
+                <option value="https://call2.tgju.org/ajax.json">https://call2.tgju.org/ajax.json</option>
+                <option value="https://call3.tgju.org/ajax.json">https://call3.tgju.org/ajax.json</option>
+                <option value="https://call5.tgju.org/ajax.json">https://call5.tgju.org/ajax.json</option>
+                <option value="https://www.tgju.org/ajax.json">https://www.tgju.org/ajax.json</option>
+              </select>
+              <span class="field-hint" data-i18n="settingTgjuHint">Restricted to official TGJU nodes to prevent SSRF. Automatic failover tries sibling nodes if primary fails.</span>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="btn-save-settings" data-i18n="saveSettings">Save Settings</button>
+              <span id="settings-save-alert" class="save-feedback" role="status" aria-live="polite"></span>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel-card">
+          <h2 data-i18n="storageCardTitle">Storage Engine &amp; Restart Safety</h2>
+          <p class="desc" data-i18n="storageCardDesc">Your API keys, password hash, sessions, and item toggles live here:</p>
+          <div class="storage-detail-box ltr mono-val" id="storage-detail-box">Loading storage details...</div>
+
+          <hr class="panel-divider">
+
+          <h3 data-i18n="backupTitle">Portable Backup &amp; Migration</h3>
+          <p class="desc" data-i18n="backupDesc">Export hashed API keys and toggles as JSON to migrate between VPS, Docker, and Vercel without changing client keys.</p>
+          <div class="form-actions">
+            <button type="button" class="btn btn-secondary" id="btn-export-backup" data-i18n="backupExport">Export Backup JSON</button>
+            <label for="backup-file-input" class="btn btn-secondary file-label-btn" data-i18n="backupImport">Import Backup JSON</label>
+            <input type="file" id="backup-file-input" accept="application/json,.json" class="sr-only">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 5: API Keys & Security -->
+    <section class="tab-content" id="tab-security" role="tabpanel" aria-labelledby="btn-tab-security">
+      <div class="security-layout">
+        <div class="panel-card">
+          <h2 data-i18n="securityKeysTitle">API Access Keys</h2>
+          <p class="desc" data-i18n="securityKeysDesc">Issue, monitor, and revoke keys for external bots and services. Only SHA-256 hashes are stored.</p>
+
+          <div id="stateless-storage-notice" class="notice-banner warning hidden" data-i18n="statelessNotice">
+            Running in Vercel Zero-DB Stateless Mode. Manage static keys via the API_KEYS environment variable, or run "vercel install upstash" for free persistent Redis storage.
+          </div>
+
+          <form id="issue-key-form" class="issue-key-form">
+            <div class="form-group issue-key-input-group">
+              <label for="new-key-name" data-i18n="newKeyLabel">Key Label / Consumer Name</label>
+              <input type="text" id="new-key-name" class="form-input" data-i18n-placeholder="newKeyPlaceholder" placeholder="e.g. Telegram Rates Bot, Production Backend" required>
+            </div>
+            <button type="submit" class="btn btn-primary" id="btn-issue-key" data-i18n="issueKeyBtn">Issue New Key</button>
+          </form>
+
+          <div class="table-container">
+            <table class="data-table" id="keys-table">
+              <thead>
+                <tr>
+                  <th data-i18n="colName">Name</th>
+                  <th data-i18n="colPrefix">Prefix</th>
+                  <th data-i18n="colSource">Source</th>
+                  <th data-i18n="colStatus">Status</th>
+                  <th data-i18n="colCreated">Created</th>
+                  <th data-i18n="colLastUsed">Last Used</th>
+                  <th data-i18n="colUses">Requests</th>
+                  <th class="col-right" data-i18n="colActions">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="keys-table-body">
+                <tr>
+                  <td colspan="8" class="table-empty" data-i18n="keysLoading">Loading API keys...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <h2 data-i18n="pwdTitle">Administrator Password</h2>
+          <p class="desc" data-i18n="pwdDesc">Protect dashboard settings, toggles, and API key issuance with a personal password.</p>
+
+          <div id="pwd-card-warning" class="notice-banner warning hidden" data-i18n="pwdWarning">
+            The default administrator password is still active. Change it before exposing this instance publicly.
+          </div>
+
+          <form id="change-password-form">
+            <div class="form-group">
+              <label for="pwd-current" data-i18n="pwdCurrent">Current Password</label>
+              <div class="password-input-group">
+                <input type="password" id="pwd-current" class="form-input" required autocomplete="current-password">
+                <button type="button" class="btn-toggle-eye" data-target="pwd-current" aria-label="Show password">Show</button>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="pwd-new" data-i18n="pwdNew">New Password (minimum 6 characters)</label>
+                <div class="password-input-group">
+                  <input type="password" id="pwd-new" class="form-input" minlength="6" required autocomplete="new-password">
+                  <button type="button" class="btn-toggle-eye" data-target="pwd-new" aria-label="Show password">Show</button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="pwd-confirm" data-i18n="pwdConfirm">Confirm New Password</label>
+                <div class="password-input-group">
+                  <input type="password" id="pwd-confirm" class="form-input" minlength="6" required autocomplete="new-password">
+                  <button type="button" class="btn-toggle-eye" data-target="pwd-confirm" aria-label="Show password">Show</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="btn-submit-change-pwd" data-i18n="pwdUpdateBtn">Update Password</button>
+              <span id="pwd-change-feedback" class="save-feedback" role="status" aria-live="polite"></span>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div class="footer-container">
+      <div class="footer-brand">
+        <span class="footer-logo">Chand Shod<span class="brand-q">?</span></span>
+        <span class="footer-tagline" data-i18n="footerTagline">Bun + Hono Real-time Financial Rates Engine</span>
+      </div>
+      <div class="footer-credits">
+        <span>Built by <a href="https://github.com/actually-genius" target="_blank" rel="noopener noreferrer" class="footer-link">Genie</a> &amp; <a href="https://github.com/itsarian" target="_blank" rel="noopener noreferrer" class="footer-link">itsarian</a>, special thanks to <a href="https://t.me/V0R3X" target="_blank" rel="noopener noreferrer" class="footer-link">V0R3X</a></span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modal 1: Login -->
+  <div id="login-modal" class="auth-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="login-modal-title">
+    <div class="auth-modal-card">
+      <div class="auth-modal-header">
+        <div class="auth-header-controls">
+          <button type="button" class="btn btn-secondary btn-compact" id="modal-lang-toggle" aria-label="Switch language">فا</button>
+          <button type="button" class="btn btn-icon theme-toggle-btn" aria-label="Toggle theme">
+            <svg class="sun-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="5"></circle>
+              <line x1="12" y1="1" x2="12" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="23"></line>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+              <line x1="1" y1="12" x2="3" y2="12"></line>
+              <line x1="21" y1="12" x2="23" y2="12"></line>
+            </svg>
+            <svg class="moon-icon hidden" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </button>
+        </div>
+        <h2 id="login-modal-title" class="brand-title">Chand Shod<span class="brand-q">?</span></h2>
+        <p data-i18n="loginSub">Enter your dashboard password to manage rates and API keys.</p>
       </div>
 
       <form id="login-form" class="auth-form">
         <div class="form-group">
-          <label for="login-password-input">Admin Password:</label>
+          <label for="login-password-input" data-i18n="loginLabel">Password</label>
           <div class="password-input-group">
-            <input type="password" id="login-password-input" class="form-input" placeholder="Enter admin password" required autocomplete="current-password" autofocus>
-            <button type="button" class="btn-toggle-eye" data-target="login-password-input" title="Show/Hide">👁️</button>
+            <input type="password" id="login-password-input" class="form-input" data-i18n-placeholder="loginPlaceholder" placeholder="Enter administrator password" required autocomplete="current-password">
+            <button type="button" class="btn-toggle-eye" data-target="login-password-input" aria-label="Show password">Show</button>
           </div>
         </div>
 
-        <div id="login-error-alert" class="auth-error-box hidden"></div>
+        <div id="login-error-alert" class="auth-error-box hidden" role="alert"></div>
 
-        <button type="submit" class="btn btn-primary btn-block" id="btn-login-submit">
-          <span>Unlock Dashboard</span>
-        </button>
-
-        <div class="auth-modal-hint">
-          <span>💡 Default password is: <code>admin</code></span>
-        </div>
+        <button type="submit" class="btn btn-primary btn-block" id="btn-login-submit" data-i18n="loginBtn">Sign In</button>
       </form>
     </div>
   </div>
 
-  <!-- Modal 2: One-Time Key Reveal Modal -->
-  <div id="key-reveal-modal" class="auth-modal-overlay hidden">
+  <!-- Modal 2: One-Time Key Reveal -->
+  <div id="key-reveal-modal" class="auth-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="reveal-modal-title">
     <div class="auth-modal-card reveal-card">
       <div class="auth-modal-header">
-        <div class="auth-key-icon">🔑</div>
-        <h2>New API Key Generated</h2>
-        <p>Please copy your API key now. For your security, this key cannot be retrieved or shown again.</p>
+        <h2 id="reveal-modal-title" data-i18n="revealTitle">New API Key Issued</h2>
+        <p data-i18n="revealDesc">Copy this secret key now. Only its cryptographic hash is saved, so it cannot be displayed again.</p>
       </div>
 
       <div class="key-reveal-box">
-        <div class="key-name-display" id="reveal-key-name">API Key: Bot</div>
+        <div class="key-name-display" id="reveal-key-name">API Key</div>
         <div class="key-raw-wrapper">
-          <input type="text" id="reveal-raw-key" class="form-input ltr code-font" readonly>
-          <button class="btn btn-primary btn-sm" id="btn-copy-reveal-key">
-            <span>Copy Key</span>
-          </button>
+          <label for="reveal-raw-key" class="sr-only">Generated API Key</label>
+          <input type="text" id="reveal-raw-key" class="form-input ltr mono-input" readonly>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-copy-reveal-key" data-i18n="revealCopy">Copy Key</button>
         </div>
       </div>
 
       <div class="key-usage-guide">
-        <h3>Quick Integration Example (cURL):</h3>
+        <h3 data-i18n="revealExample">Quick cURL Example</h3>
         <pre class="code-snippet ltr"><code id="reveal-snippet-curl">curl -H "X-API-Key: csk_..." http://localhost:1718/api/rates</code></pre>
       </div>
 
-      <div class="form-actions" style="margin-top: 20px; justify-content: flex-end;">
-        <button type="button" class="btn btn-secondary" id="btn-close-reveal-modal">I Have Saved My Key</button>
+      <div class="form-actions reveal-actions">
+        <button type="button" class="btn btn-secondary" id="btn-close-reveal-modal" data-i18n="revealClose">I Have Saved This Key</button>
       </div>
     </div>
   </div>
 
-  <!-- Notification Toast -->
-  <div id="toast" class="toast"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=2.0"></script>
+  <script src="i18n.js?v=3.0"></script>
+  <script src="app.js?v=3.0"></script>
 </body>
 </html>

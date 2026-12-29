@@ -1,0 +1,20 @@
+[Unit]
+Description=Chand Shod? v2.0 Financial Rates & Crypto Engine (Bun)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=__WORKDIR__
+EnvironmentFile=-__WORKDIR__/.env
+Environment=NODE_ENV=production
+Environment=DATA_DIR=__WORKDIR__/data
+ExecStart=__BUN_BIN__ run src/index.ts
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
