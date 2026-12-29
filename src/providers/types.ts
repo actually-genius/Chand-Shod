@@ -47,6 +47,79 @@ export async function fetchJsonSafe<T = unknown>(
   return (await res.json()) as T;
 }
 
+/**
+ * Fetches JSON while handling ArvanCloud-style 307/302 same-URL cookie challenges.
+ */
+export async function fetchJsonWithCookieRedirect<T = unknown>(
+  url: string,
+  ctx: ProviderFetchContext,
+  extraHeaders?: Record<string, string>,
+  maxRedirects = 3,
+): Promise<T> {
+  const cookieJar = new Map<string, string>();
+  let currentUrl = url;
+
+  for (let attempt = 0; attempt <= maxRedirects; attempt++) {
+    const cookieHeader = Array.from(cookieJar.entries())
+      .map(([k, v]) => `${k}=${v}`)
+      .join('; ');
+    const res = await ctx.fetchImpl(currentUrl, {
+      method: 'GET',
+      redirect: 'manual',
+      headers: {
+        ...DEFAULT_HEADERS,
+        ...extraHeaders,
+        ...(cookieHeader ? { Cookie: cookieHeader } : {}),
+      },
+      signal: AbortSignal.timeout(ctx.timeoutMs),
+    });
+
+    if (res.status === 301 || res.status === 302 || res.status === 303 || res.status === 307 || res.status === 308) {
+      const setCookies =
+        typeof res.headers.getSetCookie === 'function'
+          ? res.headers.getSetCookie()
+          : res.headers.get('set-cookie')
+            ? [res.headers.get('set-cookie') as string]
+            : [];
+      for (const raw of setCookies) {
+        const pair = raw.split(';', 1)[0]?.trim();
+        const eq = pair?.indexOf('=') ?? -1;
+        if (pair && eq > 0) {
+          cookieJar.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim());
+        }
+      }
+      const location = res.headers.get('location');
+      if (location) {
+        currentUrl = new URL(location, currentUrl).toString();
+      }
+      continue;
+    }
+
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status} ${res.statusText}`);
+    }
+    return (await res.json()) as T;
+  }
+
+  throw new Error('Too many redirects');
+}
+
+export async function fetchJsonWithFallback<T = unknown>(
+  urls: string[],
+  ctx: ProviderFetchContext,
+  extraHeaders?: Record<string, string>,
+): Promise<T> {
+  let lastError: unknown;
+  for (const url of urls) {
+    try {
+      return await fetchJsonSafe<T>(url, ctx, extraHeaders);
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('All provider endpoints failed');
+}
+
 export function toPositiveNumber(value: unknown): number | null {
   if (typeof value === 'number') {
     return Number.isFinite(value) && value > 0 ? value : null;

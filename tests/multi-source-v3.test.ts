@@ -12,6 +12,16 @@ import {
   parseHistoryRange,
   trimPointsToRange,
 } from '../src/services/history';
+import {
+  abanTetherProvider,
+  bit24Provider,
+  bitpinProvider,
+  okExchangeProvider,
+  ramzinexProvider,
+  sarmayexProvider,
+  tetherLandProvider,
+} from '../src/providers/iran-crypto';
+import { daricProvider, goldikaProvider, melliGoldProvider } from '../src/providers/iran-gold';
 import type { ParsedRate } from '../src/types';
 
 const tempDirs: string[] = [];
@@ -78,11 +88,11 @@ function createMultiSourceMockFetch(): typeof fetch {
       );
     }
 
-    if (url.includes('api.tetherland.com/currencies')) {
+    if (url.includes('service.tetherland.ir/api/v5/currencies')) {
       // Inject a wild outlier (999,999 Toman) to confirm MAD outlier filter drops it cleanly.
       return new Response(
         JSON.stringify({
-          data: { currencies: { USDT: { price: 999999, diff24d: 0.1 } } },
+          data: [{ symbol: 'USDT', toman_amount: 999999, price: '1', changes_24h: 0.1 }],
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       );
@@ -413,5 +423,129 @@ describe('Chand Shod? v3.0 Multi-Source Consensus, Quotas, Arbitrage, History & 
     }));
     const daily24h = trimPointsToRange(dailyPts, '24H', 'daily');
     expect(daily24h.length).toBe(8);
+  });
+
+  test('parses updated schemas, cookie redirects, and host fallbacks for fixed providers', async () => {
+    let melliHits = 0;
+    const mockFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const headers = new Headers(init?.headers);
+
+      if (url === 'https://api.bitpin.ir/api/v1/mkt/tickers/') {
+        return new Response('down', { status: 503 });
+      }
+      if (url === 'https://api.bitpin.org/api/v1/mkt/tickers/') {
+        return Response.json([{ symbol: 'USDT_IRT', price: '296851', daily_change_price: 0.83 }]);
+      }
+      if (url === 'https://api.ramzinex.ir/exchange/api/v1.0/exchange/pairs') {
+        return Response.json({
+          data: [
+            {
+              base_currency_symbol: { en: 'usdt' },
+              quote_currency_symbol: { en: 'irr' },
+              buy: 2969000,
+              sell: 2971000,
+              is_delist: 0,
+              financial: { last24h: { close: 2970000, change_percent: 0.4 } },
+            },
+          ],
+        });
+      }
+      if (url === 'https://azapi.ok-ex.io/api/v1/asset/otc/tickers') {
+        return Response.json([
+          { asset: 'USDT', allowBuy: true, allowSell: true, buyAmt: '297000', sellAmt: '296500', priceDollar: '296750', priceChange: '0.2' },
+          { asset: 'BTC', allowBuy: true, allowSell: true, buyAmt: '14200000000', sellAmt: '14300000000', priceDollar: '48000', priceChange: '-1.2' },
+        ]);
+      }
+      if (url === 'https://api.abantether.ir/api/v2/manager/coins') {
+        return Response.json({
+          data: [
+            { symbol: 'USDT', coin_type: 'COIN', is_active: true, price_buy: '297400', price_sell: '296000', tether_price: '1', percent_change_24h: '0.5' },
+            { symbol: 'AST_BOX', coin_type: 'FUND', is_active: true, price_buy: '100', price_sell: '100' },
+          ],
+        });
+      }
+      if (url === 'https://service.tetherland.ir/api/v5/currencies') {
+        return new Response('unavailable', { status: 503 });
+      }
+      if (url === 'https://api.tetherland.ir/currencies') {
+        return Response.json({ data: { currencies: { USDT: { price: 296950, diff24d: '0.71' } } } });
+      }
+      if (url.startsWith('https://pro.bit24.cash/api/v3/markets')) {
+        return Response.json({
+          data: {
+            results: [
+              { base_coin: { symbol: 'USDT' }, quote_coin: { symbol: 'IRT' }, each_price: '0', market_24h_information: { last_price: '0', change_percent: '0' } },
+              { base_coin: { symbol: 'BTC' }, quote_coin: { symbol: 'IRT' }, each_price: '14250000000', market_24h_information: { last_price: '14250000000', change_percent: '-1.5' } },
+            ],
+          },
+        });
+      }
+      if (url === 'https://api.bit24.cash/api/v3/mega-menu-coins') {
+        return Response.json({
+          data: { coins: [{ symbol: 'USDT', price_irt: '296990', price_usd: '1', change: '0.64' }] },
+        });
+      }
+      if (url === 'https://api.sarmayex.com/api/v1/public/currencies') {
+        return Response.json({
+          data: {
+            currencies: [{ symbol: 'USDT', buy_price: '293,541', sell_price: '298,275', sell_price_usd: '1.0000', percent_change_24h: 0.03 }],
+          },
+        });
+      }
+      if (url === 'https://api.goldika.ir/api/public/price') {
+        return Response.json({ data: { price: { buy: 254345540, sell: 248313630 } } });
+      }
+      if (url === 'https://apisc.daric.gold/loan/api/v1/User/Collateral/GetGoldlPrice') {
+        return Response.json({ Data: { BestBuyPrice: '24938760', BestSellPrice: '25075052' } });
+      }
+      if (url.startsWith('https://melligold.com/api/v1/exchange/buy-sell-price/')) {
+        melliHits += 1;
+        if (!headers.get('cookie')?.includes('ar_test=1')) {
+          return new Response('', {
+            status: 307,
+            headers: { Location: url, 'Set-Cookie': 'ar_test=1; Path=/; HttpOnly' },
+          });
+        }
+        return Response.json({ data: { price_buy: 25118856, price_sell: 25118856 } });
+      }
+      return new Response('not found', { status: 404 });
+    }) as typeof fetch;
+
+    const ctx = { fetchImpl: mockFetch, timeoutMs: 3000 };
+
+    const bitpin = await bitpinProvider.fetchQuotes(ctx);
+    expect(bitpin[0]).toMatchObject({ code: 'USDT', toman: 296851, changePercent: 0.83 });
+
+    const ramz = await ramzinexProvider.fetchQuotes(ctx);
+    expect(ramz[0]).toMatchObject({ code: 'USDT', toman: 297000, buyToman: 296900, sellToman: 297100 });
+
+    const okex = await okExchangeProvider.fetchQuotes(ctx);
+    expect(okex.find((q) => q.code === 'USDT')).toMatchObject({ toman: 296750, buyToman: 296500, sellToman: 297000, usd: 1 });
+    expect(okex.find((q) => q.code === 'BTC')).toMatchObject({ toman: 14250000000, buyToman: 14200000000, sellToman: 14300000000, usd: 48000 });
+
+    const aban = await abanTetherProvider.fetchQuotes(ctx);
+    expect(aban.length).toBe(1);
+    expect(aban[0]).toMatchObject({ code: 'USDT', toman: 296700, buyToman: 296000, sellToman: 297400, usd: 1 });
+
+    const tl = await tetherLandProvider.fetchQuotes(ctx);
+    expect(tl[0]).toMatchObject({ code: 'USDT', toman: 296950, usd: 1, changePercent: 0.71 });
+
+    const b24 = await bit24Provider.fetchQuotes(ctx);
+    expect(b24.find((q) => q.code === 'USDT')).toMatchObject({ toman: 296990, usd: 1, changePercent: 0.64 });
+    expect(b24.find((q) => q.code === 'BTC')).toMatchObject({ toman: 14250000000, changePercent: -1.5 });
+
+    const sx = await sarmayexProvider.fetchQuotes(ctx);
+    expect(sx[0]).toMatchObject({ code: 'USDT', buyToman: 293541, sellToman: 298275, toman: 295908, usd: 1 });
+
+    const goldika = await goldikaProvider.fetchQuotes(ctx);
+    expect(goldika[0]).toMatchObject({ code: 'GERAM18', buyToman: 24831363, sellToman: 25434554, toman: 25132959 });
+
+    const daric = await daricProvider.fetchQuotes(ctx);
+    expect(daric[0]).toMatchObject({ code: 'GERAM18', buyToman: 24938760, sellToman: 25075052, toman: 25006906 });
+
+    const melli = await melliGoldProvider.fetchQuotes(ctx);
+    expect(melliHits).toBe(2);
+    expect(melli[0]).toMatchObject({ code: 'GERAM18', toman: 25118856, buyToman: 25118856, sellToman: 25118856 });
   });
 });
