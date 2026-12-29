@@ -234,6 +234,9 @@ export const ramzinexProvider: PriceProvider = {
         Origin: 'https://ramzinex.com',
         Referer: 'https://ramzinex.com/',
         'Accept-Language': 'fa-IR,fa;q=0.9,en;q=0.8',
+        'sec-fetch-site': 'same-site',
+        'sec-fetch-mode': 'cors',
+        'sec-fetch-dest': 'empty',
       },
     );
 

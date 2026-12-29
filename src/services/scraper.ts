@@ -99,6 +99,7 @@ export class ScraperService extends EventEmitter {
       this.stale = cached.stale !== undefined ? cached.stale : true;
       this.lastFetchedAt = cached.fetched_at_utc ? new Date(cached.fetched_at_utc) : null;
       this.lastFetchedAtTehran = cached.fetched_at_tehran || null;
+      this.aggregator.hydrateSources(cached.sources);
       this.logger.info(`Loaded cached snapshot with ${Object.keys(this.lastRates).length} items`);
     }
   }
@@ -514,6 +515,7 @@ export class ScraperService extends EventEmitter {
           this.stale = false;
           this.lastFetchedAt = new Date(shared.fetched_at_utc);
           this.lastFetchedAtTehran = shared.fetched_at_tehran;
+          this.aggregator.hydrateSources(shared.sources);
           return;
         }
       }

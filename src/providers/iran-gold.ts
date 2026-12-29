@@ -145,6 +145,10 @@ export const daricProvider: PriceProvider = {
     }>('https://apisc.daric.gold/loan/api/v1/User/Collateral/GetGoldlPrice', ctx, {
       Origin: 'https://daric.gold',
       Referer: 'https://daric.gold/',
+      'Accept-Language': 'fa-IR,fa;q=0.9,en;q=0.8',
+      'sec-fetch-site': 'same-site',
+      'sec-fetch-mode': 'cors',
+      'sec-fetch-dest': 'empty',
     });
 
     const rawA = toPositiveNumber(data?.Data?.BestBuyPrice ?? data?.data?.buy ?? data?.data?.gold18 ?? data?.data?.price);
