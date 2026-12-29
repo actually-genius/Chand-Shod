@@ -61,10 +61,20 @@ export function HeaderBar() {
               className="inline-flex items-center gap-1.5 sm:gap-2 text-[var(--text-primary)] no-underline min-h-[44px] shrink-0"
             >
               <span
-                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[var(--accent)] text-[var(--accent-ink)] inline-flex items-center justify-center font-bold text-xs sm:text-sm shrink-0"
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[var(--accent)] text-[var(--accent-ink)] inline-flex items-center justify-center shrink-0"
                 aria-hidden="true"
               >
-                {lang === 'fa' ? '؟' : 'CS'}
+                <svg
+                  className="w-4 h-4 sm:w-[18px] sm:h-[18px]"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+                </svg>
               </span>
               <span className="font-bold text-sm sm:text-lg tracking-tight whitespace-nowrap">
                 {t(lang, 'brand')}

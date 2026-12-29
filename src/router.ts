@@ -265,6 +265,7 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
     Scalar({
       url: '/api/openapi.json',
       pageTitle: 'Chand Shod? API Documentation',
+      favicon: '/favicon.svg',
       darkMode: true,
       theme: 'none',
       customCss: DIRECTION_A_SCALAR_CSS,
