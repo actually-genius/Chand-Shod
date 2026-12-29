@@ -2,7 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "bunVersion": "1.x",
   "fluid": true,
-  "buildCommand": "bun run build:web",
   "headers": [
     {
       "source": "/assets/fonts/(.*)",
