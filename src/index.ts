@@ -47,6 +47,13 @@ app.get('*', async (c) => {
   const localIndex = await serveStaticAsset('/index.html');
   if (localIndex) return localIndex;
 
+  if (url.pathname === '/index.html') {
+    return new Response('WebUI bundle not found. Run bun run build:web before deploying.', {
+      status: 404,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+    });
+  }
+
   const assetUrl = new URL('/index.html', c.req.url);
   const res = await fetch(assetUrl);
   return new Response(res.body, {
