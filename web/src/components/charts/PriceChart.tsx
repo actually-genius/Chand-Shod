@@ -3,7 +3,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useApp } from '@/context/AppContext';
 import { formatChartTimestamp, formatCompactPrice, formatNumber } from '@/lib/format';
 import { t } from '@/lib/i18n';
-import type { DisplayUnit, HistoryRange, HistorySeries } from '@/types/market';
+import type { DisplayUnit, HistoryGranularity, HistoryRange, HistorySeries } from '@/types/market';
 
 export interface ScrubbedChartPoint {
   time: number;
@@ -33,6 +33,15 @@ interface ScaledPoint {
   open?: number;
   high?: number;
   low?: number;
+}
+
+function buildLinearPath(coords: Array<{ x: number; y: number }>): string {
+  if (coords.length === 0) return '';
+  let d = `M ${coords[0].x.toFixed(2)} ${coords[0].y.toFixed(2)}`;
+  for (let i = 1; i < coords.length; i++) {
+    d += ` L ${coords[i].x.toFixed(2)} ${coords[i].y.toFixed(2)}`;
+  }
+  return d;
 }
 
 // Monotone cubic Hermite spline (Fritsch-Carlson) so smooth curves never overshoot real peaks/troughs.
@@ -136,12 +145,26 @@ export function PriceChart({
   );
   const effectiveMode = mode === 'candles' && hasOhlc ? 'candles' : 'area';
 
+  const seriesMeta = useMemo(() => {
+    const spanSeconds = points.length >= 2 ? Math.max(0, points[points.length - 1].time - points[0].time) : 0;
+    let granularity: HistoryGranularity = series?.granularity ?? 'intraday';
+    if (!series?.granularity && points.length >= 2) {
+      const diffs: number[] = [];
+      for (let i = 1; i < points.length; i++) {
+        const dt = points[i].time - points[i - 1].time;
+        if (dt > 0) diffs.push(dt);
+      }
+      diffs.sort((a, b) => a - b);
+      const medianStep = diffs.length ? diffs[Math.floor(diffs.length / 2)] : 0;
+      granularity = medianStep >= 20 * 3600 ? 'daily' : 'intraday';
+    }
+    return { granularity, spanSeconds };
+  }, [points, series?.granularity]);
+
   const padLeft = 8;
-  const padRight = lang === 'fa' ? (size.width < 460 ? 78 : 88) : size.width < 460 ? 58 : 72;
+  const basePadRight = lang === 'fa' ? (size.width < 460 ? 78 : 88) : size.width < 460 ? 58 : 74;
   const padTop = 16;
   const padBottom = 26;
-  const plotW = Math.max(60, size.width - padLeft - padRight);
-  const plotH = Math.max(80, size.height - padTop - padBottom);
 
   const layout = useMemo(() => {
     if (points.length < 2) return null;
@@ -172,6 +195,26 @@ export function PriceChart({
       dMax += pad;
     }
 
+    const yTickCount = 4;
+    const rawTickValues = Array.from({ length: yTickCount }, (_, idx) => {
+      const ratio = idx / (yTickCount - 1);
+      return { ratio, value: dMin + ratio * (dMax - dMin) };
+    });
+
+    const compactLabels = rawTickValues.map((tItem) => formatCompactPrice(tItem.value, lang, displayUnit));
+    const hasDuplicateCompact = new Set(compactLabels).size < compactLabels.length;
+    const exactDecimals = displayUnit === 'usd' ? (dMax >= 100 ? 2 : 4) : dMax < 100 ? 3 : 0;
+    const yLabels = hasDuplicateCompact
+      ? rawTickValues.map(
+          (tItem) => `${displayUnit === 'usd' ? '$' : ''}${formatNumber(tItem.value, lang, exactDecimals)}`,
+        )
+      : compactLabels;
+
+    const maxLabelChars = yLabels.reduce((acc, s) => Math.max(acc, s.length), 0);
+    const padRight = Math.min(118, Math.max(basePadRight, Math.ceil(maxLabelChars * 6.8) + 14));
+    const plotW = Math.max(60, size.width - padLeft - padRight);
+    const plotH = Math.max(80, size.height - padTop - padBottom);
+
     const toY = (v: number) => {
       const ratio = (v - dMin) / (dMax - dMin);
       return padTop + plotH - ratio * plotH;
@@ -187,19 +230,16 @@ export function PriceChart({
 
     const baselineY = Math.min(padTop + plotH, Math.max(padTop, toY(baselineValue)));
 
-    const linePath = buildMonotoneSmoothPath(coords);
+    // Use crisp straight segments for sparse daily series so spline curvature doesn't fabricate intermediate peaks.
+    const linePath = n <= 15 ? buildLinearPath(coords) : buildMonotoneSmoothPath(coords);
     const bottomY = padTop + plotH;
     const areaPath = `${linePath} L ${coords[n - 1].x.toFixed(2)} ${bottomY.toFixed(2)} L ${coords[0].x.toFixed(2)} ${bottomY.toFixed(2)} Z`;
 
-    const yTickCount = 4;
-    const yTicks = Array.from({ length: yTickCount }, (_, idx) => {
-      const ratio = idx / (yTickCount - 1);
-      const val = dMin + ratio * (dMax - dMin);
-      return {
-        value: val,
-        y: padTop + plotH - ratio * plotH,
-      };
-    });
+    const yTicks = rawTickValues.map((tItem, idx) => ({
+      value: tItem.value,
+      label: yLabels[idx],
+      y: padTop + plotH - tItem.ratio * plotH,
+    }));
 
     const xTickTarget = size.width < 420 ? 3 : 4;
     const xTicks: Array<{ x: number; label: string; anchor: 'start' | 'middle' | 'end' }> = [];
@@ -207,9 +247,11 @@ export function PriceChart({
       const idx = Math.round((i / (xTickTarget - 1)) * (n - 1));
       const c = coords[idx];
       if (!c) continue;
+      const label = formatChartTimestamp(c.point.time, range, lang, 'axis', seriesMeta);
+      if (xTicks.length > 0 && xTicks[xTicks.length - 1].label === label) continue;
       xTicks.push({
         x: c.x,
-        label: formatChartTimestamp(c.point.time, range, lang, 'axis'),
+        label,
         anchor: i === 0 ? 'start' : i === xTickTarget - 1 ? 'end' : 'middle',
       });
     }
@@ -227,8 +269,9 @@ export function PriceChart({
       toY,
       candleWidth,
       bottomY,
+      plotW,
     };
-  }, [points, effectiveMode, plotW, plotH, padLeft, padTop, size.width, range, lang]);
+  }, [points, effectiveMode, size.width, size.height, basePadRight, padLeft, padTop, range, lang, displayUnit, seriesMeta]);
 
   const emitScrub = useCallback(
     (idx: number | null) => {
@@ -258,11 +301,11 @@ export function PriceChart({
       if (!el || !layout || points.length < 2) return;
       const rect = el.getBoundingClientRect();
       const relX = clientX - rect.left - padLeft;
-      const ratio = Math.min(1, Math.max(0, relX / plotW));
+      const ratio = Math.min(1, Math.max(0, relX / layout.plotW));
       const idx = Math.round(ratio * (points.length - 1));
       emitScrub(idx);
     },
-    [emitScrub, layout, padLeft, plotW, points.length],
+    [emitScrub, layout, padLeft, points.length],
   );
 
   const isDark = theme === 'dark';
@@ -319,10 +362,17 @@ export function PriceChart({
   const isScrubbing = scrubIdx !== null;
   const priceDecimals = displayUnit === 'usd' ? (activeCoord.point.close >= 100 ? 2 : 4) : 0;
 
-  const pillWidth = effectiveMode === 'candles' ? 210 : 164;
+  const detailTimestamp = formatChartTimestamp(activeCoord.point.time, range, lang, 'detail', seriesMeta);
+  const priceText = `${displayUnit === 'usd' ? '$' : ''}${formatNumber(activeCoord.point.close, lang, priceDecimals)}`;
+  const estimatedPillWidth = Math.max(
+    effectiveMode === 'candles' ? 215 : 170,
+    Math.ceil((priceText.length + detailTimestamp.length + 4) * 7.2) + 24,
+  );
+  const maxPillWidth = Math.max(120, layout.plotW - 12);
+  const pillWidth = Math.min(estimatedPillWidth, maxPillWidth);
   const pillLeft = Math.min(
     Math.max(padLeft + 4, activeCoord.x - pillWidth / 2),
-    padLeft + plotW - pillWidth - 4,
+    Math.max(padLeft + 4, padLeft + layout.plotW - pillWidth - 8),
   );
 
   return (
@@ -335,7 +385,7 @@ export function PriceChart({
       aria-valuemin={0}
       aria-valuemax={points.length - 1}
       aria-valuenow={activeIdx}
-      aria-valuetext={`${formatNumber(activeCoord.point.close, lang, priceDecimals)}, ${formatChartTimestamp(activeCoord.point.time, range, lang, 'detail')}`}
+      aria-valuetext={`${priceText}, ${detailTimestamp}`}
       onPointerDown={(e) => {
         isPointerDownRef.current = true;
         pickIndexFromClientX(e.clientX);
@@ -381,17 +431,12 @@ export function PriceChart({
       {isScrubbing && (
         <div
           aria-hidden="true"
-          className="hidden sm:flex flex-col gap-0.5 pointer-events-none absolute top-1.5 z-10 px-2.5 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)]/95 backdrop-blur-sm shadow-lg"
-          style={{ left: `${pillLeft}px`, minWidth: `${pillWidth}px` }}
+          className="hidden sm:flex flex-col gap-0.5 pointer-events-none absolute top-1.5 z-10 px-2.5 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)]/95 backdrop-blur-sm shadow-lg overflow-hidden"
+          style={{ left: `${pillLeft}px`, width: `${pillWidth}px`, maxWidth: `${maxPillWidth}px` }}
         >
-          <div className="flex items-center justify-between gap-2 text-[11px] font-mono-tabular">
-            <span className="font-bold text-[var(--text-primary)]">
-              {displayUnit === 'usd' ? '$' : ''}
-              {formatNumber(activeCoord.point.close, lang, priceDecimals)}
-            </span>
-            <span className="text-[var(--text-secondary)]">
-              {formatChartTimestamp(activeCoord.point.time, range, lang, 'detail')}
-            </span>
+          <div className="flex items-center justify-between gap-2 text-[11px] font-mono-tabular whitespace-nowrap">
+            <span className="font-bold text-[var(--text-primary)] truncate">{priceText}</span>
+            <span className="text-[var(--text-secondary)] shrink-0">{detailTimestamp}</span>
           </div>
           {effectiveMode === 'candles' &&
             activeCoord.point.open !== undefined &&
@@ -441,20 +486,20 @@ export function PriceChart({
           <g key={idx}>
             <line
               x1={padLeft}
-              x2={padLeft + plotW}
+              x2={padLeft + layout.plotW}
               y1={tick.y}
               y2={tick.y}
               stroke={gridColor}
               strokeWidth={1}
             />
             <text
-              x={padLeft + plotW + 8}
+              x={padLeft + layout.plotW + 8}
               y={tick.y + 3.5}
               fill={axisColor}
               fontSize={10.5}
               textAnchor="start"
             >
-              {formatCompactPrice(tick.value, lang, displayUnit)}
+              {tick.label}
             </text>
           </g>
         ))}
@@ -462,7 +507,7 @@ export function PriceChart({
         {/* Period open dotted baseline reference */}
         <line
           x1={padLeft}
-          x2={padLeft + plotW}
+          x2={padLeft + layout.plotW}
           y1={layout.baselineY}
           y2={layout.baselineY}
           stroke={baselineColor}

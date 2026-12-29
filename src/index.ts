@@ -60,7 +60,7 @@ app.get('*', async (c) => {
     status: res.status,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
-      'Cache-Control': 'public, max-age=60',
+      'Cache-Control': 'public, max-age=0, must-revalidate',
     },
   });
 });

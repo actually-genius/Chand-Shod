@@ -1,4 +1,4 @@
-import type { DisplayUnit, HistoryRange, Lang, ParsedRate } from '@/types/market';
+import type { DisplayUnit, HistoryGranularity, HistoryRange, Lang, ParsedRate } from '@/types/market';
 
 export function formatNumber(value: number | null | undefined, lang: Lang, maxFraction = 0): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '--';
@@ -79,26 +79,37 @@ export function formatCompactPrice(
   return `${prefix}${value.toLocaleString(locale, { maximumFractionDigits: 3 })}`;
 }
 
+export function formatTehranTimeLocalized(timeStr: string | null | undefined, lang: Lang): string {
+  if (!timeStr) return '';
+  if (lang !== 'fa') return timeStr;
+  return timeStr.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)] ?? d);
+}
+
 export function formatChartTimestamp(
   unixSeconds: number,
   range: HistoryRange,
   lang: Lang,
   mode: 'axis' | 'detail' = 'detail',
+  options?: { granularity?: HistoryGranularity; spanSeconds?: number },
 ): string {
   const date = new Date(unixSeconds * 1000);
   if (Number.isNaN(date.getTime())) return '--';
 
   const locale = lang === 'fa' ? 'fa-IR-u-ca-persian' : 'en-US';
+  const isDaily = options?.granularity === 'daily';
+  const span = options?.spanSeconds;
 
   if (mode === 'axis') {
-    if (range === '24H') {
+    const showHours = !isDaily && (span !== undefined ? span <= 36 * 3600 : range === '24H');
+    if (showHours) {
       return new Intl.DateTimeFormat(locale, {
         hour: '2-digit',
         minute: '2-digit',
         hour12: false,
       }).format(date);
     }
-    if (range === '7D' || range === '1M') {
+    const showMonthDay = span !== undefined ? span <= 45 * 86400 : range === '24H' || range === '7D' || range === '1M';
+    if (showMonthDay) {
       return new Intl.DateTimeFormat(locale, {
         month: 'short',
         day: 'numeric',
@@ -107,6 +118,20 @@ export function formatChartTimestamp(
     return new Intl.DateTimeFormat(locale, {
       year: '2-digit',
       month: 'short',
+    }).format(date);
+  }
+
+  if (isDaily) {
+    if (range === '24H' || range === '7D' || range === '1M') {
+      return new Intl.DateTimeFormat(locale, {
+        month: 'short',
+        day: 'numeric',
+      }).format(date);
+    }
+    return new Intl.DateTimeFormat(locale, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
     }).format(date);
   }
 
@@ -181,7 +206,7 @@ export function formatDelta(changePercent: number | null | undefined, lang: Lang
 } {
   const n = Number(changePercent || 0);
   if (!Number.isFinite(n) || Math.abs(n) < 0.005) {
-    return { label: lang === 'fa' ? '۰.۰۰٪' : '0.00%', direction: 'flat' };
+    return { label: lang === 'fa' ? '۰٫۰۰٪' : '0.00%', direction: 'flat' };
   }
   const absStr = Math.abs(n).toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US', {
     minimumFractionDigits: 2,

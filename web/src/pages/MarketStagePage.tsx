@@ -1,5 +1,5 @@
 import { RefreshCw, Search, Share2, Star } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PriceChart, type ScrubbedChartPoint } from '@/components/charts/PriceChart';
 import { MagneticConverter } from '@/components/crafted/MagneticConverter';
 import { SpringNumberTicker } from '@/components/crafted/SpringNumberTicker';
@@ -56,6 +56,8 @@ export function MarketStagePage() {
   useEffect(() => {
     if (route.kind === 'markets' && route.symbol) {
       setSelectedCode(route.symbol);
+      setChartSource('auto');
+      setScrubPoint(null);
     }
   }, [route]);
 
@@ -71,10 +73,15 @@ export function MarketStagePage() {
   }, [rates, selectedCode]);
 
   const activeSymbol = activeRate?.code ?? selectedCode;
+  const prevSymbolRef = useRef<string>(activeSymbol);
+  const effectiveChartSource = prevSymbolRef.current !== activeSymbol ? 'auto' : chartSource;
 
   useEffect(() => {
-    setChartSource('auto');
-    setScrubPoint(null);
+    if (prevSymbolRef.current !== activeSymbol) {
+      prevSymbolRef.current = activeSymbol;
+      setChartSource('auto');
+      setScrubPoint(null);
+    }
   }, [activeSymbol]);
 
   useEffect(() => {
@@ -83,7 +90,7 @@ export function MarketStagePage() {
     setHistoryLoading(true);
     setHistoryError(null);
     const params = new URLSearchParams({ range });
-    if (chartSource !== 'auto') params.set('source', chartSource);
+    if (effectiveChartSource !== 'auto') params.set('source', effectiveChartSource);
     fetch(`/api/public/history/${encodeURIComponent(activeSymbol)}?${params.toString()}`)
       .then(async (res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -97,7 +104,11 @@ export function MarketStagePage() {
       })
       .catch(() => {
         if (!cancelled) {
-          setHistory(null);
+          setHistory((prev) =>
+            prev && prev.symbol === activeSymbol
+              ? { ...prev, available: false, points: [] }
+              : null,
+          );
           setHistoryError(t(lang, 'chartUnavailable', { symbol: activeSymbol, range }));
         }
       })
@@ -107,7 +118,7 @@ export function MarketStagePage() {
     return () => {
       cancelled = true;
     };
-  }, [activeSymbol, range, chartSource, historyRetryNonce, lang]);
+  }, [activeSymbol, range, effectiveChartSource, historyRetryNonce, lang]);
 
   const sortedWatchlist = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -136,6 +147,8 @@ export function MarketStagePage() {
 
   const handleSelectAsset = (code: string) => {
     setSelectedCode(code);
+    setChartSource('auto');
+    setScrubPoint(null);
     playTactileTick(soundEnabled, 'select');
     if (window.location.pathname !== `/asset/${code}`) {
       window.history.replaceState({}, '', `/asset/${code}`);
@@ -198,7 +211,11 @@ export function MarketStagePage() {
     return { hi, lo, hiDiff, loDiff };
   }, [history, chartScale]);
 
-  const historySources = history?.availableSources ?? [];
+  const historySources = history?.symbol === activeSymbol ? (history.availableSources ?? []) : [];
+  const historySpanSeconds =
+    history?.points && history.points.length >= 2
+      ? Math.max(0, history.points[history.points.length - 1].time - history.points[0].time)
+      : undefined;
 
   if (loading && !market) {
     return (
@@ -344,7 +361,10 @@ export function MarketStagePage() {
 
               {scrubPoint && (
                 <span className="text-xs font-mono-tabular text-[var(--text-secondary)] shrink-0">
-                  {formatChartTimestamp(scrubPoint.time, range, lang, 'detail')}
+                  {formatChartTimestamp(scrubPoint.time, range, lang, 'detail', {
+                    granularity: history?.granularity,
+                    spanSeconds: historySpanSeconds,
+                  })}
                 </span>
               )}
             </div>
@@ -453,10 +473,15 @@ export function MarketStagePage() {
                     })}
                   </span>
                 ) : null}
+                {history?.available && history.granularity === 'daily' && range === '24H' && (
+                  <span className="text-[11px] text-[var(--text-secondary)] whitespace-nowrap px-1.5 shrink-0">
+                    · {t(lang, 'chartDailyOnlyHint')}
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
-                {hasCandles && (
+                {history?.available && (
                   <div className="inline-flex p-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[11px]">
                     <button
                       type="button"
@@ -466,22 +491,24 @@ export function MarketStagePage() {
                       }}
                       className="min-h-[30px] px-2.5 rounded-md font-medium"
                       style={{
-                        backgroundColor: chartMode === 'area' ? 'var(--bg-elevated)' : 'transparent',
-                        color: chartMode === 'area' ? 'var(--accent)' : 'var(--text-secondary)',
+                        backgroundColor: chartMode === 'area' || !hasCandles ? 'var(--bg-elevated)' : 'transparent',
+                        color: chartMode === 'area' || !hasCandles ? 'var(--accent)' : 'var(--text-secondary)',
                       }}
                     >
                       {t(lang, 'chartArea')}
                     </button>
                     <button
                       type="button"
+                      disabled={!hasCandles}
+                      title={!hasCandles ? t(lang, 'chartCandlesUnavailable') : undefined}
                       onClick={() => {
                         setChartMode('candles');
                         playTactileTick(soundEnabled, 'tick');
                       }}
-                      className="min-h-[30px] px-2.5 rounded-md font-medium"
+                      className="min-h-[30px] px-2.5 rounded-md font-medium disabled:opacity-45"
                       style={{
-                        backgroundColor: chartMode === 'candles' ? 'var(--bg-elevated)' : 'transparent',
-                        color: chartMode === 'candles' ? 'var(--accent)' : 'var(--text-secondary)',
+                        backgroundColor: chartMode === 'candles' && hasCandles ? 'var(--bg-elevated)' : 'transparent',
+                        color: chartMode === 'candles' && hasCandles ? 'var(--accent)' : 'var(--text-secondary)',
                       }}
                     >
                       {t(lang, 'chartCandles')}

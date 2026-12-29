@@ -28,6 +28,12 @@ export function registerEmbeddedAssets(map: Record<string, EmbeddedAsset>): void
   embeddedAssets = map;
 }
 
+function cacheControlForAsset(safeRelative: string): string {
+  if (safeRelative === '/index.html') return 'public, max-age=0, must-revalidate';
+  if (safeRelative.startsWith('/assets/')) return 'public, max-age=31536000, immutable';
+  return 'public, max-age=60';
+}
+
 export async function serveStaticAsset(pathname: string): Promise<Response | null> {
   const normalized = pathname === '/' ? '/index.html' : pathname;
   // Prevent directory traversal outside public/.
@@ -43,9 +49,7 @@ export async function serveStaticAsset(pathname: string): Promise<Response | nul
       status: 200,
       headers: {
         'Content-Type': asset.mime,
-        'Cache-Control': safeRelative.startsWith('/assets/fonts/')
-          ? 'public, max-age=31536000, immutable'
-          : 'public, max-age=60',
+        'Cache-Control': cacheControlForAsset(safeRelative),
       },
     });
   }
@@ -67,9 +71,7 @@ export async function serveStaticAsset(pathname: string): Promise<Response | nul
     status: 200,
     headers: {
       'Content-Type': mime,
-      'Cache-Control': safeRelative.startsWith('/assets/fonts/')
-        ? 'public, max-age=31536000, immutable'
-        : 'public, max-age=60',
+      'Cache-Control': cacheControlForAsset(safeRelative),
     },
   });
 }

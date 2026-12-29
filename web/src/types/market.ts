@@ -4,11 +4,13 @@ export type DisplayUnit = 'toman' | 'rial' | 'usd';
 export type SourceCategory = 'crypto_exchange' | 'gold_platform' | 'iran_market' | 'global_api';
 export type SourceHealthState = 'healthy' | 'degraded' | 'down' | 'disabled';
 export type HistoryRange = '24H' | '7D' | '1M' | '6M' | '1Y' | 'ALL';
+export type HistoryGranularity = 'intraday' | 'daily';
 
 export interface HistorySourceOption {
   id: string;
   label: string;
   labelFa: string;
+  granularity?: HistoryGranularity;
 }
 export type Lang = 'en' | 'fa';
 export type Theme = 'dark' | 'light';
@@ -138,6 +140,7 @@ export interface HistorySeries {
   symbol: string;
   range: HistoryRange;
   unit: AssetUnit;
+  granularity?: HistoryGranularity;
   source: string | null;
   sourceId?: string | null;
   availableSources?: HistorySourceOption[];

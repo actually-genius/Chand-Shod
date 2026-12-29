@@ -6,7 +6,12 @@ import { createApp } from '../src/router';
 import { createRuntime } from '../src/runtime';
 import { filterOutliersAndMedian } from '../src/services/aggregator';
 import { computeCoinBubbles } from '../src/services/bubble';
-import { HistoryProxyService, parseHistoryRange } from '../src/services/history';
+import {
+  downsampleOhlcPoints,
+  HistoryProxyService,
+  parseHistoryRange,
+  trimPointsToRange,
+} from '../src/services/history';
 import type { ParsedRate } from '../src/types';
 
 const tempDirs: string[] = [];
@@ -90,7 +95,7 @@ function createMultiSourceMockFetch(): typeof fetch {
       });
     }
 
-    if (url.includes('apiv2.nobitex.ir/market/udf/history')) {
+    if (url.includes('api.wallex.ir/v1/udf/history') || url.includes('apiv2.nobitex.ir/market/udf/history')) {
       return new Response(
         JSON.stringify({
           s: 'ok',
@@ -214,20 +219,22 @@ describe('Chand Shod? v3.0 Multi-Source Consensus, Quotas, Arbitrage, History & 
     expect(usdtArb?.sellSource.id).toBe('wallex');
     expect(usdtArb?.spreadToman).toBe(500);
 
-    // Public history proxy normalizes Nobitex UDF and exposes availableSources
+    // Public history proxy normalizes Wallex UDF for USDT and exposes accurate availableSources
     const histRes = await app.request('/api/public/history/USDT?range=24H');
     expect(histRes.status).toBe(200);
     const histJson = (await histRes.json()) as {
       available: boolean;
+      granularity: string;
       source: string;
       sourceId: string;
       availableSources: Array<{ id: string }>;
       points: Array<{ close: number }>;
     };
     expect(histJson.available).toBe(true);
-    expect(histJson.source).toBe('Nobitex');
-    expect(histJson.sourceId).toBe('nobitex');
-    expect(histJson.availableSources.some((s) => s.id === 'nobitex')).toBe(true);
+    expect(histJson.granularity).toBe('intraday');
+    expect(histJson.source).toBe('Wallex');
+    expect(histJson.sourceId).toBe('wallex');
+    expect(histJson.availableSources.map((s) => s.id)).toEqual(['wallex', 'tgju']);
     expect(histJson.points[2].close).toBe(85100);
 
     // Scalar /docs returns HTML referencing /api/openapi.json, and OpenAPI omits /api/admin & /api/auth
@@ -348,5 +355,63 @@ describe('Chand Shod? v3.0 Multi-Source Consensus, Quotas, Arbitrage, History & 
     expect(cgSeries.sourceId).toBe('coingecko');
     expect(cgSeries.range).toBe('6M');
     expect(cgSeries.points[1].close).toBe(Math.round(49500 * 290700));
+  });
+
+  test('trims daily TGJU history to requested range, shares per-source cache with Auto, and downsamples dense OHLC', async () => {
+    let tgjuCalls = 0;
+    const baseDay = Date.parse('2026-12-29T12:00:00Z');
+    const tgjuRows = Array.from({ length: 16 }, (_, idx) => {
+      const dateStr = new Date(baseDay - idx * 86400 * 1000).toISOString().slice(0, 10).replace(/-/g, '/');
+      const rial = (2900000 - idx * 10000).toLocaleString('en-US');
+      return [rial, rial, rial, rial, '0', '0%', dateStr, '1405/10/08'];
+    });
+
+    const mockFetch = (async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('api.tgju.org/v1/market/indicator/summary-table-data/')) {
+        tgjuCalls += 1;
+        return new Response(JSON.stringify({ data: tgjuRows }), { status: 200 });
+      }
+      return new Response('not found', { status: 404 });
+    }) as typeof fetch;
+
+    const historyService = new HistoryProxyService(mockFetch);
+    const mockRates = { USD: { code: 'USD', toman: 290000 } as ParsedRate };
+
+    const auto7d = await historyService.getHistory('USD', '7D', mockRates, 'auto');
+    const explicit7d = await historyService.getHistory('USD', '7D', mockRates, 'tgju');
+    expect(tgjuCalls).toBe(1);
+    expect(auto7d.available).toBe(true);
+    expect(auto7d.granularity).toBe('daily');
+    expect(auto7d.points).toEqual(explicit7d.points);
+    expect(auto7d.cachedAtUtc).toBe(explicit7d.cachedAtUtc);
+
+    const spanDays =
+      (auto7d.points[auto7d.points.length - 1].time - auto7d.points[0].time) / 86400;
+    expect(spanDays).toBeLessThanOrEqual(7.5);
+    expect(auto7d.points.length).toBeLessThanOrEqual(8);
+
+    // Downsampling preserves exact min low, max high, first open, and last close
+    const dense = Array.from({ length: 1440 }, (_, i) => ({
+      time: 1798500000 + i * 60,
+      open: 295000 + i,
+      high: i === 500 ? 310000 : 296000 + i,
+      low: i === 250 ? 280000 : 294000 + i,
+      close: 295500 + i,
+    }));
+    const compact = downsampleOhlcPoints(dense, 180);
+    expect(compact.length).toBeLessThanOrEqual(180);
+    expect(compact[0].open).toBe(dense[0].open);
+    expect(compact[compact.length - 1].close).toBe(dense[dense.length - 1].close);
+    expect(Math.max(...compact.map((p) => p.high ?? p.close))).toBe(310000);
+    expect(Math.min(...compact.map((p) => p.low ?? p.close))).toBe(280000);
+
+    // Daily 24H fallback keeps recent 7 calendar days rather than 16 days
+    const dailyPts = Array.from({ length: 16 }, (_, i) => ({
+      time: Math.floor(baseDay / 1000) - (15 - i) * 86400,
+      close: 290000 + i * 100,
+    }));
+    const daily24h = trimPointsToRange(dailyPts, '24H', 'daily');
+    expect(daily24h.length).toBe(8);
   });
 });
