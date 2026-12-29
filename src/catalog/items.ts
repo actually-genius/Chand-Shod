@@ -1,4 +1,4 @@
-import type { MasterItem, ScraperConfig } from '../types.ts';
+import type { MasterItem, ScraperConfig } from '../types';
 
 export const ALLOWED_TGJU_URLS = [
   'https://call4.tgju.org/ajax.json',

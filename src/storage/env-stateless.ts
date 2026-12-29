@@ -1,4 +1,4 @@
-import { buildDefaultConfig, normalizeConfig } from '../catalog/items.ts';
+import { buildDefaultConfig, normalizeConfig } from '../catalog/items';
 import type {
   ApiKeyRecord,
   BackupBundle,
@@ -8,7 +8,7 @@ import type {
   SessionRecord,
   StorageAdapter,
   StorageMeta,
-} from '../types.ts';
+} from '../types';
 
 // Stateless adapter for zero-DB Vercel Free Tier deployments.
 // Persistent mutations require connecting Upstash Redis (vercel install upstash) or using SQLite locally.

@@ -1,16 +1,16 @@
 import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import { streamSSE } from 'hono/streaming';
-import { ALLOWED_TGJU_URLS } from './catalog/items.ts';
-import { buildOpenApiSpec } from './openapi.ts';
-import type { AppRuntime } from './runtime.ts';
+import { ALLOWED_TGJU_URLS } from './catalog/items';
+import { buildOpenApiSpec } from './openapi';
+import type { AppRuntime } from './runtime';
 import {
   SESSION_COOKIE_NAME,
   buildClearSessionCookieHeader,
   buildSessionCookieHeader,
   parseCookieHeader,
-} from './services/auth.ts';
-import { isServerlessRuntime } from './utils/paths.ts';
+} from './services/auth';
+import { isServerlessRuntime } from './utils/paths';
 
 export interface CreateAppOptions {
   serverless?: boolean;

@@ -1,8 +1,8 @@
 import { EventEmitter } from 'node:events';
-import { ALLOWED_TGJU_URLS, MASTER_ITEMS, MASTER_ITEMS_BY_CODE } from '../catalog/items.ts';
-import type { ParsedRate, RatesSnapshot, StorageAdapter } from '../types.ts';
-import type { ConfigService } from './config.ts';
-import type { LoggerService } from './logger.ts';
+import { ALLOWED_TGJU_URLS, MASTER_ITEMS, MASTER_ITEMS_BY_CODE } from '../catalog/items';
+import type { ParsedRate, RatesSnapshot, StorageAdapter } from '../types';
+import type { ConfigService } from './config';
+import type { LoggerService } from './logger';
 
 interface GramTokenQuote {
   usd: number | null;

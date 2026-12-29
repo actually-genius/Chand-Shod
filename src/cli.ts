@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import fs from 'node:fs';
 import path from 'node:path';
-import { createRuntime } from './runtime.ts';
+import { createRuntime } from './runtime';
 
 function printHelp() {
   console.log(`Chand Shod? v2.0 Admin CLI

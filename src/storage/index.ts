@@ -1,8 +1,8 @@
-import type { StorageAdapter } from '../types.ts';
-import { isServerlessRuntime } from '../utils/paths.ts';
-import { EnvStatelessStorageAdapter } from './env-stateless.ts';
-import { SqliteStorageAdapter } from './sqlite.ts';
-import { UpstashRedisStorageAdapter } from './upstash.ts';
+import type { StorageAdapter } from '../types';
+import { isServerlessRuntime } from '../utils/paths';
+import { EnvStatelessStorageAdapter } from './env-stateless';
+import { SqliteStorageAdapter } from './sqlite';
+import { UpstashRedisStorageAdapter } from './upstash';
 
 export interface StorageFactoryOptions {
   driver?: string;

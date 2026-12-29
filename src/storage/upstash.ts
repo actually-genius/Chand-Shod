@@ -1,4 +1,4 @@
-import { normalizeConfig } from '../catalog/items.ts';
+import { normalizeConfig } from '../catalog/items';
 import type {
   ApiKeyRecord,
   BackupBundle,
@@ -8,7 +8,7 @@ import type {
   SessionRecord,
   StorageAdapter,
   StorageMeta,
-} from '../types.ts';
+} from '../types';
 
 const PREFIX = 'chandshod:v2';
 const PASSWORD_KEY = `${PREFIX}:password`;

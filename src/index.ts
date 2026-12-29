@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
-import { serveStaticAsset } from './assets.ts';
-import { createApp } from './router.ts';
-import { createRuntime, type AppRuntime } from './runtime.ts';
-import { isServerlessRuntime } from './utils/paths.ts';
+import { serveStaticAsset } from './assets';
+import { createApp } from './router';
+import { createRuntime, type AppRuntime } from './runtime';
+import { isServerlessRuntime } from './utils/paths';
 
 let serverlessRuntimePromise: Promise<AppRuntime> | null = null;
 let serverlessRouter: ReturnType<typeof createApp> | null = null;

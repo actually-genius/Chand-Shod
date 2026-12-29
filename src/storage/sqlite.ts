@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Database } from 'bun:sqlite';
-import { normalizeConfig } from '../catalog/items.ts';
+import { normalizeConfig } from '../catalog/items';
 import type {
   ApiKeyRecord,
   BackupBundle,
@@ -11,8 +11,8 @@ import type {
   SessionRecord,
   StorageAdapter,
   StorageMeta,
-} from '../types.ts';
-import { ensureWritableDir, resolveDataDir } from '../utils/paths.ts';
+} from '../types';
+import { ensureWritableDir, resolveDataDir } from '../utils/paths';
 
 export class SqliteStorageAdapter implements StorageAdapter {
   readonly meta: StorageMeta;

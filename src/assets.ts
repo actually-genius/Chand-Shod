@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { resolvePublicDir } from './utils/paths.ts';
+import { resolvePublicDir } from './utils/paths';
 
 export interface EmbeddedAsset {
   mime: string;

@@ -1,10 +1,10 @@
-import { AuthService } from './services/auth.ts';
-import { ConfigService } from './services/config.ts';
-import { LoggerService } from './services/logger.ts';
-import { SlidingWindowLimiter } from './services/rate-limit.ts';
-import { ScraperService } from './services/scraper.ts';
-import { createStorageAdapter, type StorageFactoryOptions } from './storage/index.ts';
-import type { StorageAdapter } from './types.ts';
+import { AuthService } from './services/auth';
+import { ConfigService } from './services/config';
+import { LoggerService } from './services/logger';
+import { SlidingWindowLimiter } from './services/rate-limit';
+import { ScraperService } from './services/scraper';
+import { createStorageAdapter, type StorageFactoryOptions } from './storage/index';
+import type { StorageAdapter } from './types';
 
 export interface AppRuntime {
   storage: StorageAdapter;

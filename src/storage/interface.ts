@@ -1,1 +1,1 @@
-export type { StorageAdapter, StorageMeta } from '../types.ts';
+export type { StorageAdapter, StorageMeta } from '../types';

@@ -3,8 +3,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createRuntime } from '../src/runtime.ts';
-import { EnvStatelessStorageAdapter, SqliteStorageAdapter, UpstashRedisStorageAdapter } from '../src/storage/index.ts';
+import { createRuntime } from '../src/runtime';
+import { EnvStatelessStorageAdapter, SqliteStorageAdapter, UpstashRedisStorageAdapter } from '../src/storage/index';
 
 const tempDirs: string[] = [];
 

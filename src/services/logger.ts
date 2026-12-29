@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import type { LogEntry, LogLevel } from '../types.ts';
+import type { LogEntry, LogLevel } from '../types';
 
 export class LoggerService extends EventEmitter {
   private readonly maxLogs: number;

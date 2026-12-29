@@ -5,8 +5,8 @@ import {
   buildDefaultConfig,
   isAllowedTgjuUrl,
   normalizeConfig,
-} from '../catalog/items.ts';
-import type { MasterItemWithState, ScraperConfig, StorageAdapter } from '../types.ts';
+} from '../catalog/items';
+import type { MasterItemWithState, ScraperConfig, StorageAdapter } from '../types';
 
 export class ConfigService {
   private readonly storage: StorageAdapter;

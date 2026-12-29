@@ -1,4 +1,4 @@
-import { ALLOWED_TGJU_URLS, MASTER_ITEMS } from './catalog/items.ts';
+import { ALLOWED_TGJU_URLS, MASTER_ITEMS } from './catalog/items';
 
 export function buildOpenApiSpec(serverUrl = 'http://localhost:1718') {
   return {

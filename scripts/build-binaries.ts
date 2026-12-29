@@ -66,7 +66,7 @@ function generateEmbeddedBundle(): string {
   const entryFile = path.join(GENERATED_DIR, 'binary-entry.ts');
   fs.writeFileSync(
     entryFile,
-    `import { registerEmbeddedAssets } from '../assets.ts';\nimport { EMBEDDED_ASSETS } from './embedded-assets.ts';\nprocess.env.CHANDSHOD_COMPILED = '1';\nregisterEmbeddedAssets(EMBEDDED_ASSETS);\nawait import('../index.ts');\n`,
+    `import { registerEmbeddedAssets } from '../assets';\nimport { EMBEDDED_ASSETS } from './embedded-assets';\nprocess.env.CHANDSHOD_COMPILED = '1';\nregisterEmbeddedAssets(EMBEDDED_ASSETS);\nawait import('../index');\n`,
     'utf-8',
   );
 
