@@ -240,4 +240,86 @@ describe('REST API, multi-node failover, converter, and security hardening', () 
 
     await runtime.close();
   });
+
+  test('enforces BotID on /api/public/* and /api/auth/login without breaking verified bots or API-key routes', async () => {
+    const dataDir = makeTempDir('chandshod-botid-');
+    const runtime = await createRuntime({
+      driver: 'sqlite',
+      dataDir,
+      fetchImpl: createMockFetch(false),
+    });
+
+    let verdict = {
+      enabled: true,
+      isHuman: false,
+      isBot: true,
+      isVerifiedBot: false,
+      bypassed: false,
+    };
+
+    const app = createApp(runtime, {
+      serverless: true,
+      verifyBotId: async () => verdict,
+    });
+
+    // Unverified bot blocked on /api/public/* and /api/auth/login with no-store
+    const blockedMarket = await app.request('/api/public/market');
+    expect(blockedMarket.status).toBe(403);
+    expect(blockedMarket.headers.get('Cache-Control')).toBe('no-store');
+
+    const blockedSources = await app.request('/api/public/sources');
+    expect(blockedSources.status).toBe(403);
+
+    const blockedHistory = await app.request('/api/public/history/USD');
+    expect(blockedHistory.status).toBe(403);
+
+    const blockedLogin = await app.request('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: 'admin' }),
+    });
+    expect(blockedLogin.status).toBe(403);
+
+    // Developer API with API key is unaffected by BotID
+    const key = await runtime.authService.generateApiKey('Programmatic Client');
+    const apiRates = await app.request('/api/rates', {
+      headers: { 'X-API-Key': key.rawKey },
+    });
+    expect(apiRates.status).toBe(200);
+
+    // Verified search bot is allowed on /api/public/*, still blocked on /api/auth/login
+    verdict = {
+      enabled: true,
+      isHuman: false,
+      isBot: true,
+      isVerifiedBot: true,
+      bypassed: false,
+    };
+    const verifiedMarket = await app.request('/api/public/market');
+    expect(verifiedMarket.status).toBe(200);
+
+    const verifiedLogin = await app.request('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: 'admin' }),
+    });
+    expect(verifiedLogin.status).toBe(403);
+
+    // Human request passes both public endpoints and admin login
+    verdict = {
+      enabled: true,
+      isHuman: true,
+      isBot: false,
+      isVerifiedBot: false,
+      bypassed: false,
+    };
+    const humanLogin = await app.request('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: 'admin' }),
+    });
+    expect(humanLogin.status).toBe(200);
+
+    await runtime.close();
+  });
 });

@@ -11,6 +11,7 @@ import {
   buildSessionCookieHeader,
   parseCookieHeader,
 } from './services/auth';
+import { createBotIdVerifier, type BotIdVerifier } from './services/botid';
 import type { PublicApiKey } from './types';
 import { isServerlessRuntime } from './utils/paths';
 
@@ -18,6 +19,7 @@ export interface CreateAppOptions {
   serverless?: boolean;
   onConfigUpdated?: () => void;
   getWaitUntil?: (c: Context) => ((promise: Promise<unknown>) => void) | undefined;
+  verifyBotId?: BotIdVerifier;
 }
 
 const DIRECTION_A_SCALAR_CSS = `
@@ -97,6 +99,7 @@ function extractApiKeyCandidate(c: Context): string | null {
 export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
   const app = new Hono();
   const serverlessMode = options.serverless ?? isServerlessRuntime();
+  const verifyBotId = options.verifyBotId ?? createBotIdVerifier(runtime.logger);
 
   const corsOriginsRaw = process.env.CORS_ORIGINS?.trim() || '*';
   const allowedOrigins =
@@ -253,6 +256,24 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
     return null;
   }
 
+  async function enforceBotId(
+    c: Context,
+    opts: { allowVerifiedBots: boolean; errorMessage: string },
+  ): Promise<Response | null> {
+    const verdict = await verifyBotId();
+    if (!verdict.isBot) return null;
+    if (opts.allowVerifiedBots && verdict.isVerifiedBot) return null;
+
+    c.header('Cache-Control', 'no-store');
+    return c.json(
+      {
+        success: false,
+        error: opts.errorMessage,
+      },
+      403,
+    );
+  }
+
   async function syncSharedConfig() {
     if (serverlessMode && runtime.storage.meta.driver === 'upstash') {
       await runtime.configService.reload();
@@ -303,9 +324,15 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
   });
 
   // =========================================================================
-  // Public Website Endpoints (IP rate-limited, CDN cacheable, zero API key)
+  // Public Website Endpoints (IP rate-limited, BotID protected on Vercel, zero API key)
   // =========================================================================
   app.get('/api/public/market', async (c) => {
+    const botErr = await enforceBotId(c, {
+      allowVerifiedBots: true,
+      errorMessage: 'Automated access denied. For programmatic access, use /api/rates with an API key.',
+    });
+    if (botErr) return botErr;
+
     const limitErr = checkPublicIpLimit(c);
     if (limitErr) return limitErr;
 
@@ -322,6 +349,12 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
   });
 
   app.get('/api/public/sources', async (c) => {
+    const botErr = await enforceBotId(c, {
+      allowVerifiedBots: true,
+      errorMessage: 'Automated access denied. For programmatic access, use /api/sources with an API key.',
+    });
+    if (botErr) return botErr;
+
     const limitErr = checkPublicIpLimit(c);
     if (limitErr) return limitErr;
 
@@ -340,6 +373,12 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
   });
 
   app.get('/api/public/history/:symbol', async (c) => {
+    const botErr = await enforceBotId(c, {
+      allowVerifiedBots: true,
+      errorMessage: 'Automated access denied. For programmatic access, use /api/history/:symbol with an API key.',
+    });
+    if (botErr) return botErr;
+
     const limitErr = checkPublicIpLimit(c);
     if (limitErr) return limitErr;
 
@@ -611,6 +650,12 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
 
   app.post('/api/auth/login', async (c) => {
     c.header('Cache-Control', 'no-store');
+    const botErr = await enforceBotId(c, {
+      allowVerifiedBots: false,
+      errorMessage: 'Access denied.',
+    });
+    if (botErr) return botErr;
+
     const ip = getClientIp(c);
     const guard = runtime.loginLimiter.check(ip, false);
     if (!guard.allowed) {

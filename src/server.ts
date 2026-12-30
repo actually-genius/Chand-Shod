@@ -2,6 +2,23 @@ import { serveStaticAsset } from './assets';
 import { createApp } from './router';
 import { createRuntime } from './runtime';
 
+async function serveDaemonIndexHtml(): Promise<Response | null> {
+  const indexResponse = await serveStaticAsset('/index.html');
+  if (!indexResponse) return null;
+
+  const html = await indexResponse.text();
+  const taggedHtml = html.includes('name="cs-runtime"')
+    ? html
+    : html.replace('</head>', '    <meta name="cs-runtime" content="daemon" />\n  </head>');
+
+  const headers = new Headers(indexResponse.headers);
+  headers.delete('content-length');
+  return new Response(taggedHtml, {
+    status: indexResponse.status,
+    headers,
+  });
+}
+
 async function startDaemonServer() {
   const runtime = await createRuntime();
   const router = createApp(runtime, { serverless: false });
@@ -19,13 +36,18 @@ async function startDaemonServer() {
         return router.fetch(req);
       }
 
+      if (url.pathname === '/' || url.pathname === '/index.html') {
+        const indexResponse = await serveDaemonIndexHtml();
+        if (indexResponse) return indexResponse;
+      }
+
       const staticResponse = await serveStaticAsset(url.pathname);
       if (staticResponse) {
         return staticResponse;
       }
 
       if (req.method === 'GET' && !url.pathname.includes('.')) {
-        const indexResponse = await serveStaticAsset('/index.html');
+        const indexResponse = await serveDaemonIndexHtml();
         if (indexResponse) return indexResponse;
       }
 
