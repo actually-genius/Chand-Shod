@@ -1,6 +1,6 @@
 <div align="center" dir="rtl">
   <a href="https://chand-shod.vercel.app/?lang=fa">
-    <img src="public/favicon.svg" alt="لوگوی چند شد" width="56" height="56" />
+    <img src="public/favicon.svg" alt="لوگوی چند شد" width="88" height="88" />
   </a>
 
   <h1>چند شد؟</h1>
@@ -51,38 +51,6 @@ bun start
 برنامه روی `http://localhost:1718` و محیط تعاملی تست API روی `http://localhost:1718/docs` بالا می‌آید.
 
 برای استقرار روی Vercel، سرور لینوکس (`systemd` و PM2)، خروجی اجرایی مستقل، مدیریت کلیدها با CLI و متغیرهای محیطی، [راهنمای استقرار](docs/DEPLOYMENT_FA.md) و فایل [`.env.example`](.env.example) را ببینید.
-
-## اسکرین‌شات‌ها
-
-### داشبورد عمومی
-
-| داشبورد بازارها (حالت تیره) | مقایسه اختلاف نرخ صرافی‌ها (Spreads) |
-| :---: | :---: |
-| ![داشبورد بازارها](docs/01-markets-dashboard-dark.png) | ![مقایسه اختلاف نرخ](docs/02-spreads-comparison.png) |
-| **محاسبه حباب سکه و مبدل** | **کارت اشتراک‌گذاری نرخ (نمودار شمعی بیت‌کوین)** |
-| ![حباب سکه](docs/03-coin-bubble-calculator.png) | ![کارت اشتراک‌گذاری](docs/04-share-card-preview.png) |
-
-<details>
-<summary>نمای فارسی راست‌به‌چپ و وضعیت ۲۵ منبع (تم روشن)</summary>
-
-![نمای فارسی منابع در تم روشن](docs/05-persian-rtl-light-sources.png)
-
-</details>
-
-### پنل مدیریت (`/admin`)
-
-| مدیریت کلیدهای API | وضعیت منابع و تنظیمات موتور |
-| :---: | :---: |
-| ![کلیدهای API](docs/07-admin-api-keys.png) | ![منابع قیمت](docs/08-admin-sources-config.png) |
-| **فهرست دارایی‌ها و پشتیبان‌گیری** | **لاگ‌های زنده و تغییر رمز عبور** |
-| ![دارایی‌ها و بکاپ](docs/09-admin-catalog.png) | ![لاگ‌های زنده](docs/10-admin-live-logs.png) |
-
-<details>
-<summary>صفحه ورود پنل مدیریت</summary>
-
-![ورود پنل مدیریت](docs/06-admin-login.png)
-
-</details>
 
 ## وب‌سرویس و نوار قیمت
 

@@ -1,6 +1,6 @@
 <div align="center">
   <a href="https://chand-shod.vercel.app">
-    <img src="public/favicon.svg" alt="Chand Shod logo" width="56" height="56" />
+    <img src="public/favicon.svg" alt="Chand Shod logo" width="88" height="88" />
   </a>
 
   <h1>Chand Shod?</h1>
@@ -51,38 +51,6 @@ bun start
 Open `http://localhost:1718` for the web app or `http://localhost:1718/docs` for the interactive API playground.
 
 For Vercel, Linux VPS (`systemd` and PM2), standalone binaries, CLI key management, and environment configuration, see the [Deployment Guide](docs/DEPLOYMENT.md) and [`.env.example`](.env.example).
-
-## Screenshots
-
-### Public Dashboard
-
-| Markets Dashboard (Dark) | Spreads Comparison |
-| :---: | :---: |
-| ![Markets Dashboard](docs/01-markets-dashboard-dark.png) | ![Spreads Comparison](docs/02-spreads-comparison.png) |
-| **Coin Bubble & Converter** | **Share Rate Card (BTC Candles)** |
-| ![Coin Bubble Calculator](docs/03-coin-bubble-calculator.png) | ![Share Card Preview](docs/04-share-card-preview.png) |
-
-<details>
-<summary>Persian RTL & Light theme sources view</summary>
-
-![Persian RTL Light Sources](docs/05-persian-rtl-light-sources.png)
-
-</details>
-
-### Admin Panel (`/admin`)
-
-| API Keys & Rate Limits | Price Sources & Failover |
-| :---: | :---: |
-| ![Admin API Keys](docs/07-admin-api-keys.png) | ![Admin Price Sources](docs/08-admin-sources-config.png) |
-| **Assets & Backup** | **Live Logs & Password** |
-| ![Admin Assets & Backup](docs/09-admin-catalog.png) | ![Admin Live Logs](docs/10-admin-live-logs.png) |
-
-<details>
-<summary>Admin sign-in screen</summary>
-
-![Admin Sign-In](docs/06-admin-login.png)
-
-</details>
 
 ## API & embed
 
