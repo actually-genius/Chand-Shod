@@ -9,6 +9,40 @@ A Bun, TypeScript, and Hono scraping engine and REST API for Iranian financial m
 
 ---
 
+## Previews
+
+### Public Market Stage
+
+| Markets Dashboard (Dark) | Spreads Comparison |
+| :---: | :---: |
+| ![Markets Dashboard](docs/01-markets-dashboard-dark.png) | ![Spreads Comparison](docs/02-spreads-comparison.png) |
+| **Coin Bubble & Converter** | **Share Rate Card (BTC Candles)** |
+| ![Coin Bubble Calculator](docs/03-coin-bubble-calculator.png) | ![Share Card Preview](docs/04-share-card-preview.png) |
+
+<details>
+<summary>Persian RTL & Light theme sources view</summary>
+
+![Persian RTL Light Sources](docs/05-persian-rtl-light-sources.png)
+
+</details>
+
+### Admin Panel (`/admin`)
+
+| API Keys & Rate Limits | Price Sources & Failover |
+| :---: | :---: |
+| ![Admin API Keys](docs/07-admin-api-keys.png) | ![Admin Price Sources](docs/08-admin-sources-config.png) |
+| **Assets & Backup** | **Live Logs & Password** |
+| ![Admin Assets & Backup](docs/09-admin-catalog.png) | ![Admin Live Logs](docs/10-admin-live-logs.png) |
+
+<details>
+<summary>Admin sign-in screen</summary>
+
+![Admin Sign-In](docs/06-admin-login.png)
+
+</details>
+
+---
+
 ## Key Capabilities
 
 1. **Crash-Safe Persistence Across Restarts (Zero Key Loss):**
