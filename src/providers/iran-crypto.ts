@@ -1,5 +1,6 @@
 import {
   fetchJsonSafe,
+  fetchJsonWithFallback,
   mapCryptoAlias,
   rialToToman,
   toPositiveNumber,
@@ -120,9 +121,13 @@ export const bitpinProvider: PriceProvider = {
   category: 'crypto_exchange',
   websiteUrl: 'https://bitpin.ir',
   async fetchQuotes(ctx) {
-    const data = await fetchJsonSafe<
-      Array<{ symbol?: string; price?: string; daily_change_price?: number }> | { results?: Array<{ code?: string; price?: string; currency1?: { code?: string }; currency2?: { code?: string } }> }
-    >('https://api.bitpin.ir/v1/mkt/tickers/', ctx);
+    const data = await fetchJsonWithFallback<
+      | Array<{ symbol?: string; price?: string; daily_change_price?: number }>
+      | { results?: Array<{ code?: string; price?: string; currency1?: { code?: string }; currency2?: { code?: string } }> }
+    >(['https://api.bitpin.ir/api/v1/mkt/tickers/', 'https://api.bitpin.org/api/v1/mkt/tickers/'], ctx, {
+      Origin: 'https://bitpin.ir',
+      Referer: 'https://bitpin.ir/',
+    });
 
     const out: RawProviderQuote[] = [];
     const byCode = new Map<string, RawProviderQuote>();
@@ -136,8 +141,12 @@ export const bitpinProvider: PriceProvider = {
         if (!price) continue;
         for (const code of mapCryptoAlias(base)) {
           const entry = byCode.get(code) ?? { code };
-          if (quote.toUpperCase() === 'IRT') entry.toman = Math.round(price);
-          else if (quote.toUpperCase() === 'USDT') entry.usd = price;
+          if (quote.toUpperCase() === 'IRT') {
+            entry.toman = Math.round(price);
+            if (typeof row.daily_change_price === 'number') entry.changePercent = row.daily_change_price;
+          } else if (quote.toUpperCase() === 'USDT') {
+            entry.usd = price;
+          }
           byCode.set(code, entry);
         }
       }
@@ -205,21 +214,38 @@ export const ramzinexProvider: PriceProvider = {
   category: 'crypto_exchange',
   websiteUrl: 'https://ramzinex.com',
   async fetchQuotes(ctx) {
-    const data = await fetchJsonSafe<{
+    const data = await fetchJsonWithFallback<{
       data?: Array<{
         base_currency_symbol?: { en?: string };
         quote_currency_symbol?: { en?: string };
         buy?: number;
         sell?: number;
-        financial?: { last24h?: { close?: number } };
+        is_delist?: number | boolean;
+        financial?: { last24h?: { close?: number; change_percent?: number } };
       }>;
-    }>('https://publicapi.ramzinex.com/exchange/api/v1.0/exchange/pairs', ctx);
+    }>(
+      [
+        'https://api.ramzinex.ir/exchange/api/v1.0/exchange/pairs',
+        'https://ramzinex.com/exchange/api/v1.0/exchange/pairs',
+        'https://publicapi.ramzinex.com/exchange/api/v1.0/exchange/pairs',
+      ],
+      ctx,
+      {
+        Origin: 'https://ramzinex.com',
+        Referer: 'https://ramzinex.com/',
+        'Accept-Language': 'fa-IR,fa;q=0.9,en;q=0.8',
+        'sec-fetch-site': 'same-site',
+        'sec-fetch-mode': 'cors',
+        'sec-fetch-dest': 'empty',
+      },
+    );
 
     const pairs = data?.data;
     if (!Array.isArray(pairs)) throw new Error('Invalid Ramzinex payload');
 
     const byCode = new Map<string, RawProviderQuote>();
     for (const p of pairs) {
+      if (p.is_delist) continue;
       const base = p.base_currency_symbol?.en || '';
       const quote = (p.quote_currency_symbol?.en || '').toLowerCase();
       const codes = mapCryptoAlias(base);
@@ -234,6 +260,9 @@ export const ramzinexProvider: PriceProvider = {
           entry.toman = rialToToman(close);
           entry.buyToman = rialToToman(toPositiveNumber(p.buy));
           entry.sellToman = rialToToman(toPositiveNumber(p.sell));
+          if (typeof p.financial?.last24h?.change_percent === 'number') {
+            entry.changePercent = p.financial.last24h.change_percent;
+          }
         } else if (quote === 'usdt') {
           entry.usd = close;
         }
@@ -251,31 +280,41 @@ export const okExchangeProvider: PriceProvider = {
   category: 'crypto_exchange',
   websiteUrl: 'https://ok-ex.io',
   async fetchQuotes(ctx) {
-    const data = await fetchJsonSafe<{
-      ticker?: Array<{ symbol?: string; last?: string; best_bid?: string; best_ask?: string }>;
-    }>('https://azapi.ok-ex.io/oapi/v1/market/tickers', ctx);
+    const data = await fetchJsonSafe<
+      Array<{
+        asset?: string;
+        buyAmt?: string | number;
+        sellAmt?: string | number;
+        priceDollar?: string | number;
+        priceChange?: string | number;
+        allowBuy?: boolean;
+        allowSell?: boolean;
+      }>
+    >('https://azapi.ok-ex.io/api/v1/asset/otc/tickers', ctx, {
+      Origin: 'https://ok-ex.io',
+      Referer: 'https://ok-ex.io/',
+    });
 
-    const list = data?.ticker;
-    if (!Array.isArray(list)) throw new Error('Invalid OK Exchange payload');
+    if (!Array.isArray(data)) throw new Error('Invalid OK Exchange payload');
 
     const byCode = new Map<string, RawProviderQuote>();
-    for (const t of list) {
-      const parts = (t.symbol || '').toUpperCase().split('-');
-      if (parts.length !== 2) continue;
-      const [base, quote] = parts;
-      const last = toPositiveNumber(t.last);
-      if (!last) continue;
+    for (const t of data) {
+      if (t.allowBuy === false && t.allowSell === false) continue;
+      const asset = (t.asset || '').trim().toUpperCase();
+      if (!asset) continue;
+      const a = toPositiveNumber(t.buyAmt);
+      const b = toPositiveNumber(t.sellAmt);
+      if (!a && !b) continue;
 
-      for (const code of mapCryptoAlias(base)) {
-        const entry = byCode.get(code) ?? { code };
-        if (quote === 'IRT') {
-          entry.toman = Math.round(last);
-          entry.buyToman = toPositiveNumber(t.best_bid);
-          entry.sellToman = toPositiveNumber(t.best_ask);
-        } else if (quote === 'USDT') {
-          entry.usd = last;
-        }
-        byCode.set(code, entry);
+      const buyToman = a && b ? Math.round(Math.min(a, b)) : Math.round((a ?? b) as number);
+      const sellToman = a && b ? Math.round(Math.max(a, b)) : Math.round((a ?? b) as number);
+      const toman = Math.round((buyToman + sellToman) / 2);
+      const rawCh = Number.parseFloat(String(t.priceChange ?? ''));
+      const changePercent = Number.isFinite(rawCh) ? rawCh : null;
+
+      for (const code of mapCryptoAlias(asset)) {
+        const usd = code === 'USDT' ? 1 : toPositiveNumber(t.priceDollar);
+        byCode.set(code, { code, toman, buyToman, sellToman, usd, changePercent });
       }
     }
     return Array.from(byCode.values());
@@ -325,31 +364,46 @@ export const abanTetherProvider: PriceProvider = {
   name: 'AbanTether',
   nameFa: 'آبان‌تتر',
   category: 'crypto_exchange',
-  websiteUrl: 'https://abantether.com',
+  websiteUrl: 'https://abantether.ir',
   async fetchQuotes(ctx) {
-    const data = await fetchJsonSafe<
-      Record<
-        string,
-        {
-          symbol?: string;
-          irtPriceBuy?: number | string;
-          irtPriceSell?: number | string;
-          usdtPrice?: number | string;
-        }
-      >
-    >('https://abantether.com/api/v1/otc/coin-price', ctx);
+    const data = await fetchJsonSafe<{
+      data?: Array<{
+        symbol?: string;
+        coin_type?: string;
+        is_active?: boolean;
+        price_buy?: number | string;
+        price_sell?: number | string;
+        tether_price?: number | string;
+        percent_change_24h?: number | string;
+      }>;
+    }>('https://api.abantether.ir/api/v2/manager/coins', ctx, {
+      Origin: 'https://abantether.ir',
+      Referer: 'https://abantether.ir/',
+    });
 
-    if (!data || typeof data !== 'object') throw new Error('Invalid AbanTether payload');
+    const rows = data?.data;
+    if (!Array.isArray(rows)) throw new Error('Invalid AbanTether payload');
 
     const out: RawProviderQuote[] = [];
-    for (const [k, item] of Object.entries(data)) {
-      const sym = item?.symbol || k;
-      const buy = toPositiveNumber(item?.irtPriceBuy);
-      const sell = toPositiveNumber(item?.irtPriceSell);
-      const usd = toPositiveNumber(item?.usdtPrice);
-      const toman = buy && sell ? Math.round((buy + sell) / 2) : (buy ?? sell);
+    for (const item of rows) {
+      if (item.coin_type && item.coin_type !== 'COIN') continue;
+      if (item.is_active === false) continue;
+      const sym = item?.symbol || '';
+      const a = toPositiveNumber(item?.price_buy);
+      const b = toPositiveNumber(item?.price_sell);
+      const buyToman = a && b ? Math.round(Math.min(a, b)) : a ? Math.round(a) : b ? Math.round(b) : null;
+      const sellToman = a && b ? Math.round(Math.max(a, b)) : buyToman;
+      const usd = toPositiveNumber(item?.tether_price);
+      const toman = buyToman && sellToman ? Math.round((buyToman + sellToman) / 2) : (buyToman ?? sellToman);
       if (!toman && !usd) continue;
-      pushAliasedQuote(out, sym, { toman, buyToman: buy, sellToman: sell, usd });
+      const rawCh = Number.parseFloat(String(item?.percent_change_24h ?? ''));
+      pushAliasedQuote(out, sym, {
+        toman,
+        buyToman,
+        sellToman,
+        usd,
+        changePercent: Number.isFinite(rawCh) ? rawCh : null,
+      });
     }
     return out;
   },
@@ -360,26 +414,63 @@ export const tetherLandProvider: PriceProvider = {
   name: 'TetherLand',
   nameFa: 'تترلند',
   category: 'crypto_exchange',
-  websiteUrl: 'https://tetherland.com',
+  websiteUrl: 'https://tetherland.ir',
   async fetchQuotes(ctx) {
+    try {
+      const v5 = await fetchJsonSafe<{
+        data?: Array<{
+          symbol?: string;
+          toman_amount?: number | string;
+          price?: number | string;
+          changes_24h?: number | string;
+        }>;
+      }>('https://service.tetherland.ir/api/v5/currencies', ctx, {
+        Origin: 'https://tetherland.ir',
+        Referer: 'https://tetherland.ir/',
+      });
+      if (Array.isArray(v5?.data) && v5.data.length > 0) {
+        const out: RawProviderQuote[] = [];
+        for (const row of v5.data) {
+          const sym = row.symbol || '';
+          const tomanRaw = toPositiveNumber(row.toman_amount);
+          const toman = tomanRaw ? Math.round(tomanRaw) : null;
+          const usd = toPositiveNumber(row.price);
+          if (!toman && !usd) continue;
+          const rawCh = Number.parseFloat(String(row.changes_24h ?? ''));
+          pushAliasedQuote(out, sym, {
+            toman,
+            usd,
+            changePercent: Number.isFinite(rawCh) ? rawCh : null,
+          });
+        }
+        if (out.length > 0) return out;
+      }
+    } catch {
+      // Fall back to the lightweight USDT-only endpoint below.
+    }
+
     const data = await fetchJsonSafe<{
       data?: {
         currencies?: {
-          USDT?: { price?: number; diff24d?: number };
+          USDT?: { price?: number; diff24d?: number | string };
         };
       };
-    }>('https://api.tetherland.com/currencies', ctx);
+    }>('https://api.tetherland.ir/currencies', ctx, {
+      Origin: 'https://tetherland.ir',
+      Referer: 'https://tetherland.ir/',
+    });
 
     const usdt = data?.data?.currencies?.USDT;
     const price = toPositiveNumber(usdt?.price);
     if (!price) throw new Error('Missing USDT quote in TetherLand payload');
+    const rawCh = Number.parseFloat(String(usdt?.diff24d ?? ''));
 
     return [
       {
         code: 'USDT',
         toman: Math.round(price),
         usd: 1,
-        changePercent: typeof usdt?.diff24d === 'number' ? usdt.diff24d : null,
+        changePercent: Number.isFinite(rawCh) ? rawCh : null,
       },
     ];
   },
@@ -392,29 +483,78 @@ export const bit24Provider: PriceProvider = {
   category: 'crypto_exchange',
   websiteUrl: 'https://bit24.cash',
   async fetchQuotes(ctx) {
-    const data = await fetchJsonSafe<{
-      data?: {
-        results?: Array<{
-          symbol?: string;
-          buy_irt_price?: number | string;
-          sell_irt_price?: number | string;
-          price?: number | string;
-        }>;
-      };
-    }>('https://bit24.cash/api/v3/markets?page=1&per_page=100', ctx);
+    const headers = { Origin: 'https://bit24.cash', Referer: 'https://bit24.cash/' };
+    const [proRes, megaRes] = await Promise.allSettled([
+      fetchJsonSafe<{
+        data?: {
+          results?: Array<{
+            each_price?: number | string;
+            base_coin?: { symbol?: string };
+            quote_coin?: { symbol?: string };
+            market_24h_information?: {
+              last_price?: number | string;
+              change_percent?: number | string;
+            };
+          }>;
+        };
+      }>('https://pro.bit24.cash/api/v3/markets?per_page=100&page=1', ctx, headers),
+      fetchJsonSafe<{
+        data?: {
+          coins?: Array<{
+            symbol?: string;
+            price_irt?: number | string;
+            price_usd?: number | string;
+            change?: number | string;
+          }>;
+        };
+      }>('https://api.bit24.cash/api/v3/mega-menu-coins', ctx, headers),
+    ]);
 
-    const rows = data?.data?.results;
-    if (!Array.isArray(rows)) throw new Error('Invalid Bit24 payload');
+    const byCode = new Map<string, RawProviderQuote>();
 
-    const out: RawProviderQuote[] = [];
-    for (const r of rows) {
-      const sym = r.symbol || '';
-      const buy = toPositiveNumber(r.buy_irt_price);
-      const sell = toPositiveNumber(r.sell_irt_price);
-      const usd = toPositiveNumber(r.price);
-      const toman = buy && sell ? Math.round((buy + sell) / 2) : (buy ?? sell);
-      if (!toman && !usd) continue;
-      pushAliasedQuote(out, sym, { toman, buyToman: buy, sellToman: sell, usd });
+    if (proRes.status === 'fulfilled' && Array.isArray(proRes.value?.data?.results)) {
+      for (const r of proRes.value.data.results) {
+        const base = r.base_coin?.symbol || '';
+        const quote = (r.quote_coin?.symbol || '').toUpperCase();
+        const price =
+          toPositiveNumber(r.market_24h_information?.last_price) ?? toPositiveNumber(r.each_price);
+        if (!base || !price) continue;
+        const rawCh = Number.parseFloat(String(r.market_24h_information?.change_percent ?? ''));
+
+        for (const code of mapCryptoAlias(base)) {
+          const entry = byCode.get(code) ?? { code };
+          if (quote === 'IRT') {
+            entry.toman = Math.round(price);
+            if (Number.isFinite(rawCh)) entry.changePercent = rawCh;
+          } else if (quote === 'USDT') {
+            entry.usd = price;
+          }
+          byCode.set(code, entry);
+        }
+      }
+    }
+
+    if (megaRes.status === 'fulfilled' && Array.isArray(megaRes.value?.data?.coins)) {
+      for (const c of megaRes.value.data.coins) {
+        const sym = c.symbol || '';
+        const tomanRaw = toPositiveNumber(c.price_irt);
+        const usd = toPositiveNumber(c.price_usd);
+        const rawCh = Number.parseFloat(String(c.change ?? ''));
+        for (const code of mapCryptoAlias(sym)) {
+          const entry = byCode.get(code) ?? { code };
+          if (!entry.toman && tomanRaw) entry.toman = Math.round(tomanRaw);
+          if (!entry.usd && usd) entry.usd = usd;
+          if (entry.changePercent == null && Number.isFinite(rawCh)) entry.changePercent = rawCh;
+          byCode.set(code, entry);
+        }
+      }
+    }
+
+    const out = Array.from(byCode.values()).filter((q) => q.toman != null || q.usd != null);
+    if (out.length === 0) {
+      throw new Error(
+        proRes.status === 'rejected' ? (proRes.reason as Error)?.message || 'Bit24 fetch failed' : 'Invalid Bit24 payload',
+      );
     }
     return out;
   },
@@ -462,7 +602,11 @@ export const sarmayexProvider: PriceProvider = {
           symbol?: string;
           buy_irt?: number | string;
           sell_irt?: number | string;
+          buy_price?: number | string;
+          sell_price?: number | string;
           price_usd?: number | string;
+          sell_price_usd?: number | string;
+          percent_change_24h?: number | string;
         }>;
       };
     }>('https://api.sarmayex.com/api/v1/public/currencies', ctx);
@@ -473,12 +617,19 @@ export const sarmayexProvider: PriceProvider = {
     const out: RawProviderQuote[] = [];
     for (const r of rows) {
       const sym = r.symbol || '';
-      const buy = toPositiveNumber(r.buy_irt);
-      const sell = toPositiveNumber(r.sell_irt);
-      const usd = toPositiveNumber(r.price_usd);
+      const buy = toPositiveNumber(r.buy_price ?? r.buy_irt);
+      const sell = toPositiveNumber(r.sell_price ?? r.sell_irt);
+      const usd = toPositiveNumber(r.sell_price_usd ?? r.price_usd);
       const toman = buy && sell ? Math.round((buy + sell) / 2) : (buy ?? sell);
       if (!toman && !usd) continue;
-      pushAliasedQuote(out, sym, { toman, buyToman: buy, sellToman: sell, usd });
+      const rawCh = Number.parseFloat(String(r.percent_change_24h ?? ''));
+      pushAliasedQuote(out, sym, {
+        toman,
+        buyToman: buy && sell ? Math.round(Math.min(buy, sell)) : buy ? Math.round(buy) : sell ? Math.round(sell) : null,
+        sellToman: buy && sell ? Math.round(Math.max(buy, sell)) : buy ? Math.round(buy) : sell ? Math.round(sell) : null,
+        usd,
+        changePercent: Number.isFinite(rawCh) ? rawCh : null,
+      });
     }
     return out;
   },

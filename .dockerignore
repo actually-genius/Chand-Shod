@@ -16,7 +16,7 @@ data/*.migrated*
 tests
 docs
 README.md
-readme_fa.md
+README_FA.md
 DESIGN.md
 *.log
 .DS_Store

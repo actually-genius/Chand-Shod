@@ -132,6 +132,23 @@ export class MultiSourceAggregator {
     return true;
   }
 
+  hydrateSources(sources?: ProviderStatus[]): void {
+    if (!Array.isArray(sources) || sources.length === 0) return;
+    for (const s of sources) {
+      const c = this.circuits.get(s.id);
+      if (!c) continue;
+      // Only hydrate if local circuit has no fresher result yet.
+      if (c.lastSuccessAtUtc && s.lastSuccessAtUtc && c.lastSuccessAtUtc >= s.lastSuccessAtUtc) continue;
+      if (c.pairCount > 0 && s.pairCount === 0) continue;
+      c.consecutiveFailures = s.consecutiveFailures ?? 0;
+      c.cooldownUntilMs = s.cooldownUntilUtc ? new Date(s.cooldownUntilUtc).getTime() : 0;
+      c.latencyMs = s.latencyMs ?? null;
+      c.pairCount = s.pairCount ?? 0;
+      c.lastSuccessAtUtc = s.lastSuccessAtUtc ?? null;
+      c.lastError = s.lastError ?? null;
+    }
+  }
+
   getSourcesStatus(): ProviderStatus[] {
     const enabledSources = this.configService.getConfig().enabledSources;
     const now = Date.now();
