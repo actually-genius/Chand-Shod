@@ -23,7 +23,7 @@
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/assets/preview-fa-dark.png" />
       <source media="(prefers-color-scheme: light)" srcset="docs/assets/preview-fa-light.png" />
-      <img src="docs/assets/preview-fa-dark.png" alt="داشبورد چند شد با نمایش قیمت میانه، نمودار هفت‌روزه، مبدل و قیمت صرافی‌ها" width="1024" height="783" />
+      <img src="docs/assets/preview-fa-dark.png" alt="داشبورد چند شد با نمایش قیمت میانه، نمودار هفت‌روزه، مبدل و قیمت صرافی‌ها" width="1024" height="576" />
     </picture>
   </a>
 </p>

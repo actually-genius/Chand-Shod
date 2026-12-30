@@ -14,7 +14,7 @@
     ·
     <a href="docs/DEPLOYMENT.md">Self-Hosting</a>
     ·
-    <a href="readme_fa.md">فارسی</a>
+    <a href="README_FA.md">فارسی</a>
   </p>
 </div>
 
@@ -23,7 +23,7 @@
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/assets/preview-en-dark.png" />
       <source media="(prefers-color-scheme: light)" srcset="docs/assets/preview-en-light.png" />
-      <img src="docs/assets/preview-en-dark.png" alt="Chand Shod market dashboard showing live median prices, 7-day chart, converter, and per-exchange rates" width="1024" height="783" />
+      <img src="docs/assets/preview-en-dark.png" alt="Chand Shod market dashboard showing live median prices, 7-day chart, converter, and per-exchange rates" width="1024" height="576" />
     </picture>
   </a>
 </p>
