@@ -1,5 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { Select, type SelectOption } from '@/components/ui';
 import { useApp } from '@/context/AppContext';
 import { formatLatency, formatNumber, formatShortTime } from '@/lib/format';
 import { t } from '@/lib/i18n';
@@ -37,6 +38,40 @@ export function SourcesPage() {
     if (cat === 'iran_market') return t(lang, 'catIranMarket');
     return t(lang, 'catGlobalApi');
   };
+
+  const categoryOptions = useMemo<SelectOption<'all' | SourceCategory>[]>(() => {
+    const counts: Record<SourceCategory, number> = {
+      crypto_exchange: 0,
+      gold_platform: 0,
+      iran_market: 0,
+      global_api: 0,
+    };
+    for (const s of sources) {
+      counts[s.category] = (counts[s.category] ?? 0) + 1;
+    }
+    return [
+      {
+        value: 'all',
+        label: `${t(lang, 'sourceCategoryAll')} (${formatNumber(sources.length, lang)})`,
+      },
+      {
+        value: 'crypto_exchange',
+        label: `${t(lang, 'catCryptoEx')} (${formatNumber(counts.crypto_exchange, lang)})`,
+      },
+      {
+        value: 'gold_platform',
+        label: `${t(lang, 'catGoldPlat')} (${formatNumber(counts.gold_platform, lang)})`,
+      },
+      {
+        value: 'iran_market',
+        label: `${t(lang, 'catIranMarket')} (${formatNumber(counts.iran_market, lang)})`,
+      },
+      {
+        value: 'global_api',
+        label: `${t(lang, 'catGlobalApi')} (${formatNumber(counts.global_api, lang)})`,
+      },
+    ];
+  }, [lang, sources]);
 
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 lg:py-8 space-y-5 sm:space-y-6">
@@ -85,30 +120,17 @@ export function SourcesPage() {
           })}
         </div>
 
-        <div
-          className="flex flex-wrap items-center gap-1.5"
-          role="group"
-          aria-label={t(lang, 'ariaSourceCatFilter')}
-        >
-          {(['all', 'crypto_exchange', 'gold_platform', 'iran_market', 'global_api'] as const).map((c) => {
-            const active = catFilter === c;
-            return (
-              <button
-                key={c}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setCatFilter(c)}
-                className="min-h-[38px] px-3 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
-                style={{
-                  backgroundColor: active ? 'var(--bg-elevated)' : 'transparent',
-                  borderColor: active ? 'var(--border-strong)' : 'var(--border-subtle)',
-                  color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
-                }}
-              >
-                {c === 'all' ? t(lang, 'catAll') : categoryLabel(c)}
-              </button>
-            );
-          })}
+        <div className="shrink-0">
+          <Select
+            variant="filter"
+            align="end"
+            minMenuWidthPx={216}
+            value={catFilter}
+            ariaLabel={t(lang, 'ariaSourceCatFilter')}
+            options={categoryOptions}
+            onChange={setCatFilter}
+            className="w-full sm:w-auto min-w-[200px]"
+          />
         </div>
       </div>
 
