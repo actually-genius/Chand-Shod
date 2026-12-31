@@ -219,3 +219,9 @@ html[lang="fa"] .font-mono-tabular {
   background-color: var(--bg-hover);
   color: var(--text-primary);
 }
+
+/* Off-screen watchlist row paint skipping */
+.cv-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
+}

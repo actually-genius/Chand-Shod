@@ -277,6 +277,8 @@ export interface StorageAdapter {
   getSnapshot(): Promise<RatesSnapshot | null>;
   saveSnapshot(snapshot: RatesSnapshot): Promise<void>;
 
+  acquireLock?(key: string, ttlSeconds: number): Promise<boolean>;
+
   exportBackup(): Promise<BackupBundle>;
   importBackup(bundle: BackupBundle): Promise<{ importedKeys: number }>;
 }

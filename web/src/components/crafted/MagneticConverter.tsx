@@ -1,6 +1,5 @@
 import { ArrowUpDown } from 'lucide-react';
-import { motion } from 'motion/react';
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/context/AppContext';
 import { formatNumber } from '@/lib/format';
 import { t } from '@/lib/i18n';
@@ -14,7 +13,7 @@ interface MagneticConverterProps {
 
 const PINNED_CONVERT_OPTIONS = ['USD', 'USDT', 'EUR', 'GBP', 'AED', 'BTC', 'ETH', 'TON', 'GERAM18', 'SEKEE', 'TOMAN', 'RIAL'];
 
-export function MagneticConverter({ rates, defaultFrom = 'USD' }: MagneticConverterProps) {
+export const MagneticConverter = memo(function MagneticConverter({ rates, defaultFrom = 'USD' }: MagneticConverterProps) {
   const { lang, unit, soundEnabled } = useApp();
   const unitCode = unit === 'rial' ? 'RIAL' : unit === 'usd' ? 'USD' : 'TOMAN';
   const [amountStr, setAmountStr] = useState('100');
@@ -149,21 +148,19 @@ export function MagneticConverter({ rates, defaultFrom = 'USD' }: MagneticConver
         </div>
 
         <div className="flex justify-center -my-1">
-          <motion.button
+          <button
             type="button"
             onClick={handleSwap}
-            whileTap={{ scale: 0.92 }}
             aria-label={t(lang, 'converterSwap')}
-            className="min-w-[44px] min-h-[44px] rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] active:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--accent)] transition-colors"
+            className="min-w-[44px] min-h-[44px] rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] active:bg-[var(--bg-hover)] active:scale-92 inline-flex items-center justify-center text-[var(--accent)] transition-[background-color,transform] duration-150"
           >
-            <motion.span
-              animate={{ rotate: swapSpin }}
-              transition={{ type: 'spring', stiffness: 360, damping: 24 }}
-              className="inline-flex"
+            <span
+              style={{ transform: `rotate(${swapSpin}deg)` }}
+              className="inline-flex transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
             >
               <ArrowUpDown className="w-4 h-4" aria-hidden="true" />
-            </motion.span>
-          </motion.button>
+            </span>
+          </button>
         </div>
 
         <div className="grid grid-cols-12 gap-2 items-end">
@@ -200,4 +197,4 @@ export function MagneticConverter({ rates, defaultFrom = 'USD' }: MagneticConver
       </div>
     </section>
   );
-}
+});

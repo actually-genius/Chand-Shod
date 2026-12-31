@@ -36,7 +36,7 @@ interface ProviderRunResult {
 
 const CIRCUIT_FAILURE_THRESHOLD = 3;
 const CIRCUIT_COOLDOWN_MS = 3 * 60 * 1000;
-const CONCURRENCY_LIMIT = 8;
+const CONCURRENCY_LIMIT = 18;
 
 export function computeMedian(values: number[]): number {
   if (values.length === 0) return 0;

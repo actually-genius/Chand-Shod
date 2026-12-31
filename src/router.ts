@@ -190,7 +190,7 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
 
     const candidate = extractApiKeyCandidate(c);
     if (candidate) {
-      const validKey = await runtime.authService.verifyApiKey(candidate);
+      const validKey = await runtime.authService.verifyApiKey(candidate, options.getWaitUntil?.(c));
       if (validKey) {
         const limitCheck = runtime.apiKeyLimiter.check(
           validKey.id,
@@ -274,8 +274,16 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
     );
   }
 
-  async function syncSharedConfig() {
+  let lastConfigSyncMs = Date.now();
+  const CONFIG_SYNC_TTL_MS = 30_000;
+
+  async function syncSharedConfig(force = false) {
     if (serverlessMode && runtime.storage.meta.driver === 'upstash') {
+      const now = Date.now();
+      if (!force && now - lastConfigSyncMs < CONFIG_SYNC_TTL_MS) {
+        return;
+      }
+      lastConfigSyncMs = now;
       await runtime.configService.reload();
     }
   }
@@ -336,12 +344,18 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
     const limitErr = checkPublicIpLimit(c);
     if (limitErr) return limitErr;
 
+    const startedAt = performance.now();
     try {
-      await syncSharedConfig();
       if (serverlessMode) {
-        await runtime.scraperService.ensureFreshRates(options.getWaitUntil?.(c));
+        await Promise.all([
+          syncSharedConfig(),
+          runtime.scraperService.ensureFreshRates(options.getWaitUntil?.(c)),
+        ]);
+      } else {
+        await syncSharedConfig();
       }
       c.header('Cache-Control', 'public, max-age=10, stale-while-revalidate=30');
+      c.header('Server-Timing', `total;dur=${(performance.now() - startedAt).toFixed(1)}`);
       return c.json(runtime.scraperService.getMarketBundle());
     } catch (err) {
       return c.json({ success: false, error: (err as Error).message }, 500);
@@ -358,12 +372,18 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
     const limitErr = checkPublicIpLimit(c);
     if (limitErr) return limitErr;
 
-    await syncSharedConfig();
+    const startedAt = performance.now();
     if (serverlessMode) {
-      await runtime.scraperService.ensureFreshRates(options.getWaitUntil?.(c));
+      await Promise.all([
+        syncSharedConfig(),
+        runtime.scraperService.ensureFreshRates(options.getWaitUntil?.(c)),
+      ]);
+    } else {
+      await syncSharedConfig();
     }
     const sources = runtime.scraperService.getSourcesStatus();
     c.header('Cache-Control', 'public, max-age=10, stale-while-revalidate=30');
+    c.header('Server-Timing', `total;dur=${(performance.now() - startedAt).toFixed(1)}`);
     return c.json({
       success: true,
       total: sources.length,
@@ -382,15 +402,17 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
     const limitErr = checkPublicIpLimit(c);
     if (limitErr) return limitErr;
 
+    const startedAt = performance.now();
     try {
       if (serverlessMode) {
-        await runtime.scraperService.ensureFreshRates(options.getWaitUntil?.(c));
+        await runtime.scraperService.ensureRatesLoaded();
       }
       const symbol = c.req.param('symbol');
       const range = c.req.query('range');
       const source = c.req.query('source');
       const series = await runtime.scraperService.getHistory(symbol, range, source);
       c.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
+      c.header('Server-Timing', `total;dur=${(performance.now() - startedAt).toFixed(1)}`);
       return c.json({ success: true, ...series });
     } catch (err) {
       return c.json({ success: false, error: (err as Error).message }, 500);
@@ -444,10 +466,15 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
     const { errorResponse } = await requireApiOrSession(c);
     if (errorResponse) return errorResponse;
 
+    const startedAt = performance.now();
     try {
-      await syncSharedConfig();
       if (serverlessMode) {
-        await runtime.scraperService.ensureFreshRates(options.getWaitUntil?.(c));
+        await Promise.all([
+          syncSharedConfig(),
+          runtime.scraperService.ensureFreshRates(options.getWaitUntil?.(c)),
+        ]);
+      } else {
+        await syncSharedConfig();
       }
       const all = c.req.query('all');
       const category = c.req.query('category') ?? null;
@@ -464,6 +491,7 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
         includeSources,
         source,
       });
+      c.header('Server-Timing', `total;dur=${(performance.now() - startedAt).toFixed(1)}`);
       return c.json(ratesData);
     } catch (err) {
       return c.json({ success: false, error: (err as Error).message }, 500);
@@ -573,7 +601,7 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
 
     try {
       if (serverlessMode) {
-        await runtime.scraperService.ensureFreshRates(options.getWaitUntil?.(c));
+        await runtime.scraperService.ensureRatesLoaded();
       }
       const symbol = c.req.param('symbol');
       const range = c.req.query('range');
@@ -909,7 +937,7 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
     const authErr = await requireWebAuth(c);
     if (authErr) return authErr;
 
-    await syncSharedConfig();
+    await syncSharedConfig(true);
     const items = runtime.configService.getMasterItems();
     return c.json({
       success: true,
@@ -922,7 +950,7 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
     const authErr = await requireWebAuth(c);
     if (authErr) return authErr;
 
-    await syncSharedConfig();
+    await syncSharedConfig(true);
     return c.json({
       success: true,
       config: runtime.configService.getConfig(),
@@ -936,7 +964,7 @@ export function createApp(runtime: AppRuntime, options: CreateAppOptions = {}) {
     if (authErr) return authErr;
 
     try {
-      await syncSharedConfig();
+      await syncSharedConfig(true);
       const body = (await c.req.json().catch(() => ({}))) as {
         itemCode?: string;
         sourceId?: string;

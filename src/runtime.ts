@@ -34,13 +34,10 @@ export async function createRuntime(options: CreateRuntimeOptions = {}): Promise
 
   const logger = new LoggerService(500);
   const configService = new ConfigService(storage);
-  await configService.init();
-
   const authService = new AuthService(storage);
-  await authService.init();
-
   const scraperService = new ScraperService(storage, configService, logger, options.fetchImpl);
-  await scraperService.init();
+
+  await Promise.all([configService.init(), authService.init(), scraperService.init()]);
 
   const parsedApiRate = Number.parseInt(process.env.RATE_LIMIT_PER_MINUTE ?? '120', 10);
   const apiLimit = options.rateLimitPerMinute ?? (Number.isFinite(parsedApiRate) ? parsedApiRate : 120);

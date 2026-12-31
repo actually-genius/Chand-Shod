@@ -1,11 +1,54 @@
 import type { DisplayUnit, HistoryGranularity, HistoryRange, Lang, ParsedRate } from '@/types/market';
 
+const numberFormatCache = new Map<string, Intl.NumberFormat>();
+const dateFormatCache = new Map<string, Intl.DateTimeFormat>();
+
+function getNumberFormatter(
+  locale: string,
+  minFraction: number,
+  maxFraction: number,
+): Intl.NumberFormat {
+  const key = `${locale}:${minFraction}:${maxFraction}`;
+  let fmt = numberFormatCache.get(key);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat(locale, {
+      minimumFractionDigits: minFraction,
+      maximumFractionDigits: maxFraction,
+    });
+    numberFormatCache.set(key, fmt);
+  }
+  return fmt;
+}
+
+function getDateFormatter(
+  locale: string,
+  variant: 'hm' | 'md' | 'ym' | 'ymd' | 'mdhm' | 'hms',
+): Intl.DateTimeFormat {
+  const key = `${locale}:${variant}`;
+  let fmt = dateFormatCache.get(key);
+  if (!fmt) {
+    const opts: Intl.DateTimeFormatOptions =
+      variant === 'hm'
+        ? { hour: '2-digit', minute: '2-digit', hour12: false }
+        : variant === 'md'
+          ? { month: 'short', day: 'numeric' }
+          : variant === 'ym'
+            ? { year: '2-digit', month: 'short' }
+            : variant === 'ymd'
+              ? { year: 'numeric', month: 'short', day: 'numeric' }
+              : variant === 'mdhm'
+                ? { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }
+                : { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false };
+    fmt = new Intl.DateTimeFormat(locale, opts);
+    dateFormatCache.set(key, fmt);
+  }
+  return fmt;
+}
+
 export function formatNumber(value: number | null | undefined, lang: Lang, maxFraction = 0): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '--';
   const locale = lang === 'fa' ? 'fa-IR' : 'en-US';
-  return value.toLocaleString(locale, {
-    maximumFractionDigits: maxFraction,
-  });
+  return getNumberFormatter(locale, 0, maxFraction).format(value);
 }
 
 export function convertTomanToDisplayUnit(
@@ -34,10 +77,8 @@ export function formatSignedPercent(
 ): string {
   const n = Number(value ?? 0);
   if (!Number.isFinite(n)) return lang === 'fa' ? '۰٪' : '0.00%';
-  const absStr = Math.abs(n).toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
+  const locale = lang === 'fa' ? 'fa-IR' : 'en-US';
+  const absStr = getNumberFormatter(locale, decimals, decimals).format(Math.abs(n));
   const sign = n > 0.0001 ? '+' : n < -0.0001 ? '-' : '';
   return lang === 'fa' ? `\u2066${sign}${absStr}٪\u2069` : `${sign}${absStr}%`;
 }
@@ -60,23 +101,23 @@ export function formatCompactPrice(
 
   if (abs >= 1_000_000_000) {
     const scaled = value / 1_000_000_000;
-    const num = scaled.toLocaleString(locale, { maximumFractionDigits: abs >= 100_000_000_000 ? 1 : 2 });
+    const num = getNumberFormatter(locale, 0, abs >= 100_000_000_000 ? 1 : 2).format(scaled);
     return lang === 'fa' ? `${prefix}${num} میلیارد` : `${prefix}${num}B`;
   }
   if (abs >= 1_000_000) {
     const scaled = value / 1_000_000;
-    const num = scaled.toLocaleString(locale, { maximumFractionDigits: abs >= 100_000_000 ? 1 : 2 });
+    const num = getNumberFormatter(locale, 0, abs >= 100_000_000 ? 1 : 2).format(scaled);
     return lang === 'fa' ? `${prefix}${num} میلیون` : `${prefix}${num}M`;
   }
   if (abs >= 10_000) {
     const scaled = value / 1_000;
-    const num = scaled.toLocaleString(locale, { maximumFractionDigits: 1 });
+    const num = getNumberFormatter(locale, 0, 1).format(scaled);
     return lang === 'fa' ? `${prefix}${num} هزار` : `${prefix}${num}K`;
   }
   if (abs >= 100) {
-    return `${prefix}${value.toLocaleString(locale, { maximumFractionDigits: displayUnit === 'usd' ? 2 : 0 })}`;
+    return `${prefix}${getNumberFormatter(locale, 0, displayUnit === 'usd' ? 2 : 0).format(value)}`;
   }
-  return `${prefix}${value.toLocaleString(locale, { maximumFractionDigits: 3 })}`;
+  return `${prefix}${getNumberFormatter(locale, 0, 3).format(value)}`;
 }
 
 export function formatTehranTimeLocalized(timeStr: string | null | undefined, lang: Lang): string {
@@ -102,54 +143,27 @@ export function formatChartTimestamp(
   if (mode === 'axis') {
     const showHours = !isDaily && (span !== undefined ? span <= 36 * 3600 : range === '24H');
     if (showHours) {
-      return new Intl.DateTimeFormat(locale, {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      }).format(date);
+      return getDateFormatter(locale, 'hm').format(date);
     }
     const showMonthDay = span !== undefined ? span <= 45 * 86400 : range === '24H' || range === '7D' || range === '1M';
     if (showMonthDay) {
-      return new Intl.DateTimeFormat(locale, {
-        month: 'short',
-        day: 'numeric',
-      }).format(date);
+      return getDateFormatter(locale, 'md').format(date);
     }
-    return new Intl.DateTimeFormat(locale, {
-      year: '2-digit',
-      month: 'short',
-    }).format(date);
+    return getDateFormatter(locale, 'ym').format(date);
   }
 
   if (isDaily) {
     if (range === '24H' || range === '7D' || range === '1M') {
-      return new Intl.DateTimeFormat(locale, {
-        month: 'short',
-        day: 'numeric',
-      }).format(date);
+      return getDateFormatter(locale, 'md').format(date);
     }
-    return new Intl.DateTimeFormat(locale, {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    }).format(date);
+    return getDateFormatter(locale, 'ymd').format(date);
   }
 
   if (range === '24H' || range === '7D' || range === '1M') {
-    return new Intl.DateTimeFormat(locale, {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).format(date);
+    return getDateFormatter(locale, 'mdhm').format(date);
   }
 
-  return new Intl.DateTimeFormat(locale, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  }).format(date);
+  return getDateFormatter(locale, 'ymd').format(date);
 }
 
 export function getRateInDisplayUnit(
@@ -208,10 +222,8 @@ export function formatDelta(changePercent: number | null | undefined, lang: Lang
   if (!Number.isFinite(n) || Math.abs(n) < 0.005) {
     return { label: lang === 'fa' ? '۰٫۰۰٪' : '0.00%', direction: 'flat' };
   }
-  const absStr = Math.abs(n).toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+  const locale = lang === 'fa' ? 'fa-IR' : 'en-US';
+  const absStr = getNumberFormatter(locale, 2, 2).format(Math.abs(n));
   if (n > 0) {
     return { label: lang === 'fa' ? `\u2066▲ +${absStr}٪\u2069` : `▲ +${absStr}%`, direction: 'up' };
   }
@@ -222,10 +234,5 @@ export function formatShortTime(isoUtc: string | null | undefined, lang: Lang): 
   if (!isoUtc) return '--';
   const d = new Date(isoUtc);
   if (Number.isNaN(d.getTime())) return '--';
-  return d.toLocaleTimeString(lang === 'fa' ? 'fa-IR' : 'en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  });
+  return getDateFormatter(lang === 'fa' ? 'fa-IR' : 'en-US', 'hms').format(d);
 }

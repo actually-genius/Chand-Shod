@@ -49,6 +49,11 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+function detectIsDaemonRuntime(): boolean {
+  if (typeof document === 'undefined') return false;
+  return document.querySelector('meta[name="cs-runtime"]')?.getAttribute('content') === 'daemon';
+}
+
 function detectInitialLang(): Lang {
   if (typeof window === 'undefined') return 'en';
   const params = new URLSearchParams(window.location.search);
@@ -107,6 +112,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [sseConnected, setSseConnected] = useState(false);
 
   const route = useMemo(() => parseRoute(pathname), [pathname]);
+  const soundEnabledRef = useRef(soundEnabled);
+  soundEnabledRef.current = soundEnabled;
+  const lastFetchedMsRef = useRef(0);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -137,40 +145,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const navigate = useCallback(
-    (to: string) => {
-      if (to === '/docs') {
-        window.location.href = '/docs';
-        return;
-      }
-      if (to !== window.location.pathname) {
-        window.history.pushState({}, '', to);
-        setPathname(to);
-        window.scrollTo({ top: 0, behavior: 'auto' });
-      }
-      playTactileTick(soundEnabled, 'tick');
-    },
-    [soundEnabled],
-  );
+  const navigate = useCallback((to: string) => {
+    if (to === '/docs') {
+      window.location.href = '/docs';
+      return;
+    }
+    if (to !== window.location.pathname) {
+      window.history.pushState({}, '', to);
+      setPathname(to);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+    playTactileTick(soundEnabledRef.current, 'tick');
+  }, []);
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-    playTactileTick(soundEnabled, 'tick');
-  }, [soundEnabled]);
+    playTactileTick(soundEnabledRef.current, 'tick');
+  }, []);
 
   const toggleLang = useCallback(() => {
     setLang((prev) => (prev === 'en' ? 'fa' : 'en'));
-    playTactileTick(soundEnabled, 'tick');
-  }, [soundEnabled]);
+    playTactileTick(soundEnabledRef.current, 'tick');
+  }, []);
 
-  const setUnit = useCallback(
-    (next: DisplayUnit) => {
-      setUnitState(next);
-      localStorage.setItem('cs_unit', next);
-      playTactileTick(soundEnabled, 'tick');
-    },
-    [soundEnabled],
-  );
+  const setUnit = useCallback((next: DisplayUnit) => {
+    setUnitState(next);
+    localStorage.setItem('cs_unit', next);
+    playTactileTick(soundEnabledRef.current, 'tick');
+  }, []);
 
   const toggleSound = useCallback(() => {
     setSoundEnabled((prev) => {
@@ -181,30 +183,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const togglePin = useCallback(
-    (code: string) => {
-      setPinnedCodes((prev) => {
-        const next = prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code];
-        localStorage.setItem('cs_pinned', JSON.stringify(next));
-        return next;
-      });
-      playTactileTick(soundEnabled, 'select');
-    },
-    [soundEnabled],
-  );
+  const togglePin = useCallback((code: string) => {
+    setPinnedCodes((prev) => {
+      const next = prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code];
+      localStorage.setItem('cs_pinned', JSON.stringify(next));
+      return next;
+    });
+    playTactileTick(soundEnabledRef.current, 'select');
+  }, []);
 
   const refreshMarket = useCallback(async () => {
     try {
-      const [mRes, sRes] = await Promise.all([
-        fetch('/api/public/market'),
-        fetch('/api/public/sources'),
-      ]);
+      const mRes = await fetch('/api/public/market');
       if (!mRes.ok) throw new Error(`HTTP ${mRes.status}`);
       const mData = (await mRes.json()) as MarketBundle;
       setMarket(mData);
-      if (sRes.ok) {
-        const sData = (await sRes.json()) as { sources?: ProviderStatus[] };
-        if (Array.isArray(sData.sources)) setSources(sData.sources);
+      lastFetchedMsRef.current = Date.now();
+      if (Array.isArray(mData.sources)) {
+        setSources(mData.sources);
+      } else {
+        // Fallback for older servers that do not embed sources inside /api/public/market.
+        fetch('/api/public/sources')
+          .then((r) => (r.ok ? r.json() : null))
+          .then((sData: { sources?: ProviderStatus[] } | null) => {
+            if (Array.isArray(sData?.sources)) setSources(sData.sources);
+          })
+          .catch(() => {});
       }
       setError(null);
     } catch (err) {
@@ -216,82 +220,104 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const refreshRef = useRef(refreshMarket);
   refreshRef.current = refreshMarket;
+  const isAdminRoute = route.kind === 'admin';
 
   useEffect(() => {
+    if (isAdminRoute) {
+      setLoading(false);
+      return;
+    }
+
     void refreshRef.current();
 
-    // Live SSE connection for instant spring price updates, with fallback polling.
+    // Only keep an open SSE connection on long-lived daemon deployments; on serverless (Vercel)
+    // SSE cannot receive cross-instance background pushes and needlessly holds function invocations open.
     let es: EventSource | null = null;
-    try {
-      es = new EventSource('/api/public/stream');
-      es.addEventListener('connected', (evt) => {
-        setSseConnected(true);
-        try {
-          const payload = JSON.parse((evt as MessageEvent).data) as MarketBundle;
-          if (payload?.rates && Object.keys(payload.rates).length > 0) {
-            setMarket(payload);
-            setLoading(false);
-            setError(null);
-          }
-        } catch {}
-      });
-      es.addEventListener('rates_updated', (evt) => {
-        setSseConnected(true);
-        try {
-          const payload = JSON.parse((evt as MessageEvent).data) as {
-            rates?: MarketBundle['rates'];
-            bubbles?: MarketBundle['bubbles'];
-            arbitrage?: MarketBundle['arbitrage'];
-            sources?: ProviderStatus[];
-            stale?: boolean;
-            updatedAt?: string;
-            timeTehran?: string;
-          };
-          if (Array.isArray(payload.sources)) setSources(payload.sources);
-          if (payload.rates) {
-            setMarket((prev) => {
-              const srcs = payload.sources ?? [];
-              const summary = srcs.length
-                ? {
-                    total: srcs.length,
-                    enabled: srcs.filter((s) => s.enabled).length,
-                    healthy: srcs.filter((s) => s.enabled && s.state === 'healthy').length,
-                    degraded: srcs.filter((s) => s.enabled && s.state === 'degraded').length,
-                    down: srcs.filter((s) => s.enabled && s.state === 'down').length,
-                  }
-                : prev?.sourcesSummary ?? { total: 25, enabled: 25, healthy: 0, degraded: 0, down: 0 };
-              return {
-                success: true,
-                stale: Boolean(payload.stale),
-                unit: 'toman',
-                updated_at_utc: payload.updatedAt ?? new Date().toISOString(),
-                updated_at_tehran: payload.timeTehran ?? prev?.updated_at_tehran ?? null,
-                sourcesSummary: summary,
-                count: Object.keys(payload.rates!).length,
-                rates: payload.rates!,
-                bubbles: payload.bubbles ?? prev?.bubbles ?? [],
-                arbitrage: payload.arbitrage ?? prev?.arbitrage ?? [],
-              };
-            });
-          }
-        } catch {}
-      });
-      es.onerror = () => {
+    if (detectIsDaemonRuntime()) {
+      try {
+        es = new EventSource('/api/public/stream');
+        es.addEventListener('connected', (evt) => {
+          setSseConnected(true);
+          try {
+            const payload = JSON.parse((evt as MessageEvent).data) as MarketBundle;
+            if (payload?.rates && Object.keys(payload.rates).length > 0) {
+              setMarket(payload);
+              if (Array.isArray(payload.sources)) setSources(payload.sources);
+              lastFetchedMsRef.current = Date.now();
+              setLoading(false);
+              setError(null);
+            }
+          } catch {}
+        });
+        es.addEventListener('rates_updated', (evt) => {
+          setSseConnected(true);
+          try {
+            const payload = JSON.parse((evt as MessageEvent).data) as {
+              rates?: MarketBundle['rates'];
+              bubbles?: MarketBundle['bubbles'];
+              arbitrage?: MarketBundle['arbitrage'];
+              sources?: ProviderStatus[];
+              stale?: boolean;
+              updatedAt?: string;
+              timeTehran?: string;
+            };
+            if (Array.isArray(payload.sources)) setSources(payload.sources);
+            if (payload.rates) {
+              lastFetchedMsRef.current = Date.now();
+              setMarket((prev) => {
+                const srcs = payload.sources ?? [];
+                const summary = srcs.length
+                  ? {
+                      total: srcs.length,
+                      enabled: srcs.filter((s) => s.enabled).length,
+                      healthy: srcs.filter((s) => s.enabled && s.state === 'healthy').length,
+                      degraded: srcs.filter((s) => s.enabled && s.state === 'degraded').length,
+                      down: srcs.filter((s) => s.enabled && s.state === 'down').length,
+                    }
+                  : prev?.sourcesSummary ?? { total: 25, enabled: 25, healthy: 0, degraded: 0, down: 0 };
+                return {
+                  success: true,
+                  stale: Boolean(payload.stale),
+                  unit: 'toman',
+                  updated_at_utc: payload.updatedAt ?? new Date().toISOString(),
+                  updated_at_tehran: payload.timeTehran ?? prev?.updated_at_tehran ?? null,
+                  sourcesSummary: summary,
+                  sources: payload.sources ?? prev?.sources,
+                  count: Object.keys(payload.rates!).length,
+                  rates: payload.rates!,
+                  bubbles: payload.bubbles ?? prev?.bubbles ?? [],
+                  arbitrage: payload.arbitrage ?? prev?.arbitrage ?? [],
+                };
+              });
+            }
+          } catch {}
+        });
+        es.onerror = () => {
+          setSseConnected(false);
+        };
+      } catch {
         setSseConnected(false);
-      };
-    } catch {
-      setSseConnected(false);
+      }
     }
 
     const poll = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       void refreshRef.current();
     }, 30_000);
 
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastFetchedMsRef.current >= 20_000) {
+        void refreshRef.current();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     return () => {
       clearInterval(poll);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       es?.close();
     };
-  }, []);
+  }, [isAdminRoute]);
 
   const value = useMemo<AppContextValue>(
     () => ({

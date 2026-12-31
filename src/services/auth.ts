@@ -375,7 +375,10 @@ export class AuthService {
     }
   }
 
-  async verifyApiKey(candidateRawKey: string): Promise<PublicApiKey | null> {
+  async verifyApiKey(
+    candidateRawKey: string,
+    waitUntil?: (promise: Promise<unknown>) => void,
+  ): Promise<PublicApiKey | null> {
     if (!candidateRawKey || typeof candidateRawKey !== 'string') return null;
     const cleanKey = candidateRawKey.trim();
     if (!cleanKey.startsWith('csk_') && cleanKey.length < 16) return null;
@@ -391,7 +394,12 @@ export class AuthService {
       const storedBuffer = Buffer.from(stored.keyHash, 'hex');
       if (candidateBuffer.length === storedBuffer.length && crypto.timingSafeEqual(candidateBuffer, storedBuffer)) {
         const now = new Date().toISOString();
-        await this.storage.recordApiKeyUsage(stored.id, now);
+        const usageUpdate = this.storage.recordApiKeyUsage(stored.id, now).catch(() => {});
+        if (waitUntil) {
+          waitUntil(usageUpdate);
+        } else {
+          await usageUpdate;
+        }
         return {
           id: stored.id,
           name: stored.name,

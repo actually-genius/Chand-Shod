@@ -1,5 +1,5 @@
 import { RotateCw } from 'lucide-react';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useApp } from '@/context/AppContext';
 import { formatChartTimestamp, formatCompactPrice, formatNumber } from '@/lib/format';
 import { t } from '@/lib/i18n';
@@ -87,7 +87,7 @@ function buildMonotoneSmoothPath(coords: Array<{ x: number; y: number }>): strin
   return d;
 }
 
-export function PriceChart({
+export const PriceChart = memo(function PriceChart({
   symbol,
   range,
   mode,
@@ -105,6 +105,8 @@ export function PriceChart({
   const [size, setSize] = useState({ width: 640, height: 276 });
   const [scrubIdx, setScrubIdx] = useState<number | null>(null);
   const isPointerDownRef = useRef(false);
+  const lastScrubIdxRef = useRef<number | null>(null);
+  const containerLeftRef = useRef<number | null>(null);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -112,6 +114,7 @@ export function PriceChart({
     const measure = () => {
       const w = Math.max(260, Math.floor(el.clientWidth));
       const h = window.innerWidth < 640 ? 224 : 284;
+      containerLeftRef.current = null;
       setSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
     };
     measure();
@@ -122,9 +125,10 @@ export function PriceChart({
 
   // Reset scrub whenever symbol, range, or series changes.
   useEffect(() => {
+    lastScrubIdxRef.current = null;
     setScrubIdx(null);
     onScrub?.(null);
-  }, [series, symbol, range]);
+  }, [series, symbol, range, onScrub]);
 
   const points: ScaledPoint[] = useMemo(() => {
     if (!series?.available || !series.points?.length) return [];
@@ -275,6 +279,8 @@ export function PriceChart({
 
   const emitScrub = useCallback(
     (idx: number | null) => {
+      if (lastScrubIdxRef.current === idx) return;
+      lastScrubIdxRef.current = idx;
       setScrubIdx(idx);
       if (idx === null || !layout || !points[idx]) {
         onScrub?.(null);
@@ -296,11 +302,13 @@ export function PriceChart({
   );
 
   const pickIndexFromClientX = useCallback(
-    (clientX: number) => {
+    (clientX: number, forceMeasure = false) => {
       const el = containerRef.current;
       if (!el || !layout || points.length < 2) return;
-      const rect = el.getBoundingClientRect();
-      const relX = clientX - rect.left - padLeft;
+      if (forceMeasure || containerLeftRef.current === null) {
+        containerLeftRef.current = el.getBoundingClientRect().left;
+      }
+      const relX = clientX - containerLeftRef.current - padLeft;
       const ratio = Math.min(1, Math.max(0, relX / layout.plotW));
       const idx = Math.round(ratio * (points.length - 1));
       emitScrub(idx);
@@ -386,9 +394,14 @@ export function PriceChart({
       aria-valuemax={points.length - 1}
       aria-valuenow={activeIdx}
       aria-valuetext={`${priceText}, ${detailTimestamp}`}
+      onPointerEnter={() => {
+        if (containerRef.current) {
+          containerLeftRef.current = containerRef.current.getBoundingClientRect().left;
+        }
+      }}
       onPointerDown={(e) => {
         isPointerDownRef.current = true;
-        pickIndexFromClientX(e.clientX);
+        pickIndexFromClientX(e.clientX, true);
       }}
       onPointerMove={(e) => {
         if (e.pointerType === 'mouse' || isPointerDownRef.current) {
@@ -400,6 +413,7 @@ export function PriceChart({
       }}
       onPointerLeave={() => {
         isPointerDownRef.current = false;
+        containerLeftRef.current = null;
         emitScrub(null);
       }}
       onPointerCancel={() => {
@@ -645,4 +659,4 @@ export function PriceChart({
       </svg>
     </div>
   );
-}
+});

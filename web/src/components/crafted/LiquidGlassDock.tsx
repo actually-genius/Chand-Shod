@@ -1,7 +1,7 @@
 import { ArrowLeftRight, BarChart3, Calculator, Code2, Radio, Search } from 'lucide-react';
-import { motion } from 'motion/react';
 import { useApp } from '@/context/AppContext';
 import { t } from '@/lib/i18n';
+import { preloadRoute } from '@/lib/routePreload';
 
 // Strictly 1 dose-capped refractive Liquid Glass navigation dock (antislop R-10).
 // Mobile (<640px): 5 clearly labeled thumb-friendly destinations; Tablet/Desktop (>=640px): sleek floating pill dock.
@@ -29,6 +29,8 @@ export function LiquidGlassDock() {
             <a
               key={item.id}
               href={item.href}
+              onMouseEnter={() => preloadRoute(item.id)}
+              onFocus={() => preloadRoute(item.id)}
               onClick={(e) => {
                 e.preventDefault();
                 navigate(item.href);
@@ -37,14 +39,12 @@ export function LiquidGlassDock() {
               className="relative min-w-[44px] min-h-[50px] sm:min-h-[44px] px-1.5 sm:px-3.5 rounded-xl sm:rounded-full flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 text-[10px] sm:text-xs font-semibold whitespace-nowrap transition-colors"
               style={{ color: active ? 'var(--accent-ink)' : 'var(--text-primary)' }}
             >
-              {active && (
-                <motion.span
-                  layoutId="liquid-glass-active-pill"
-                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute inset-0 rounded-xl sm:rounded-full bg-[var(--accent)]"
+              {active ? (
+                <span
+                  className="absolute inset-0 rounded-xl sm:rounded-full bg-[var(--accent)] transition-opacity duration-200"
                   aria-hidden="true"
                 />
-              )}
+              ) : null}
               <Icon className="w-4 h-4 relative z-10 shrink-0" aria-hidden="true" />
               <span className="relative z-10 sm:hidden leading-tight">{item.short}</span>
               <span className="relative z-10 hidden sm:inline">{item.label}</span>
@@ -65,6 +65,8 @@ export function LiquidGlassDock() {
 
         <button
           type="button"
+          onMouseEnter={() => preloadRoute('cmd')}
+          onFocus={() => preloadRoute('cmd')}
           onClick={() => setCmdOpen(true)}
           aria-label={t(lang, 'navSearch')}
           className="min-w-[44px] min-h-[50px] sm:min-h-[44px] px-1.5 sm:px-3 rounded-xl sm:rounded-full flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 text-[10px] sm:text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] whitespace-nowrap transition-colors"

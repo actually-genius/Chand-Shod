@@ -62,7 +62,7 @@ export class UpstashRedisStorageAdapter implements StorageAdapter {
   }
 
   async init(): Promise<void> {
-    await this.command(['PING']);
+    // Avoid an extra HTTP roundtrip on every serverless cold start; commands verify connectivity.
   }
 
   async close(): Promise<void> {
@@ -215,6 +215,22 @@ export class UpstashRedisStorageAdapter implements StorageAdapter {
 
   async saveSnapshot(snapshot: RatesSnapshot): Promise<void> {
     await this.command(['SET', SNAPSHOT_KEY, JSON.stringify(snapshot)]);
+  }
+
+  async acquireLock(key: string, ttlSeconds: number): Promise<boolean> {
+    try {
+      const result = await this.command<string | null>([
+        'SET',
+        `${PREFIX}:lock:${key}`,
+        String(Date.now()),
+        'NX',
+        'EX',
+        Math.max(1, Math.floor(ttlSeconds)),
+      ]);
+      return result === 'OK';
+    } catch {
+      return true;
+    }
   }
 
   async exportBackup(): Promise<BackupBundle> {

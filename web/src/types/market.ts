@@ -121,6 +121,7 @@ export interface MarketBundle {
     degraded: number;
     down: number;
   };
+  sources?: ProviderStatus[];
   count: number;
   rates: Record<string, ParsedRate>;
   bubbles: CoinBubbleInfo[];

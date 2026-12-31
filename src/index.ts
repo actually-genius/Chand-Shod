@@ -1,3 +1,4 @@
+import { waitUntil } from '@vercel/functions';
 import { Hono } from 'hono';
 import { serveStaticAsset } from './assets';
 import { createApp } from './router';
@@ -5,6 +6,16 @@ import { createRuntime, type AppRuntime } from './runtime';
 
 let serverlessRuntimePromise: Promise<AppRuntime> | null = null;
 let serverlessRouter: ReturnType<typeof createApp> | null = null;
+let cachedFallbackIndexHtml: string | null = null;
+
+function scheduleBackgroundWork(promise: Promise<unknown>): void {
+  const safe = promise.catch(() => {});
+  try {
+    waitUntil(safe);
+  } catch {
+    void safe;
+  }
+}
 
 async function getServerlessRouter() {
   if (!serverlessRuntimePromise) {
@@ -12,7 +23,10 @@ async function getServerlessRouter() {
   }
   const runtime = await serverlessRuntimePromise;
   if (!serverlessRouter) {
-    serverlessRouter = createApp(runtime, { serverless: true });
+    serverlessRouter = createApp(runtime, {
+      serverless: true,
+      getWaitUntil: () => scheduleBackgroundWork,
+    });
   }
   return serverlessRouter;
 }
@@ -54,8 +68,28 @@ app.get('*', async (c) => {
     });
   }
 
+  if (cachedFallbackIndexHtml !== null) {
+    return new Response(cachedFallbackIndexHtml, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'public, max-age=0, must-revalidate',
+      },
+    });
+  }
+
   const assetUrl = new URL('/index.html', c.req.url);
   const res = await fetch(assetUrl);
+  if (res.ok) {
+    cachedFallbackIndexHtml = await res.text();
+    return new Response(cachedFallbackIndexHtml, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'public, max-age=0, must-revalidate',
+      },
+    });
+  }
   return new Response(res.body, {
     status: res.status,
     headers: {

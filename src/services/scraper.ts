@@ -1,3 +1,4 @@
+import { metric } from '@vercel/functions';
 import { EventEmitter } from 'node:events';
 import { ALLOWED_TGJU_URLS, MASTER_ITEMS, MASTER_ITEMS_BY_CODE } from '../catalog/items';
 import type {
@@ -71,6 +72,8 @@ export class ScraperService extends EventEmitter {
   private activeNodeUrl: string = ALLOWED_TGJU_URLS[0];
   private timer: ReturnType<typeof setInterval> | null = null;
   private inflightFetch: Promise<Record<string, ParsedRate>> | null = null;
+  private inflightBackgroundRefresh: Promise<void> | null = null;
+  private lastSharedSnapshotCheckMs = 0;
   private fetchCount = 0;
   private successCount = 0;
   private failCount = 0;
@@ -142,7 +145,7 @@ export class ScraperService extends EventEmitter {
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
           Accept: 'text/html,application/xhtml+xml',
         },
-        signal: AbortSignal.timeout(Math.min(timeoutMs, 6000)),
+        signal: AbortSignal.timeout(Math.min(timeoutMs, 2500)),
       });
       if (!res.ok) return null;
       const html = await res.text();
@@ -295,6 +298,9 @@ export class ScraperService extends EventEmitter {
       this.lastFetchedAtTehran = tehranStamp;
       this.lastError = null;
       this.successCount++;
+      this.lastSharedSnapshotCheckMs = Date.now();
+      metric('market.scrape.completed', 1, { outcome: 'ok' });
+      metric('market.scrape.duration_ms', elapsed, { outcome: 'ok' });
 
       await this.saveSnapshot();
 
@@ -319,6 +325,8 @@ export class ScraperService extends EventEmitter {
       const message = (err as Error).message;
       this.failCount++;
       this.lastError = message;
+      metric('market.scrape.completed', 1, { outcome: 'error' });
+      metric('market.scrape.duration_ms', Date.now() - startedAt, { outcome: 'error' });
       this.stale = true;
       this.logger.error(`Fetch failed: ${message}`);
 
@@ -488,6 +496,33 @@ export class ScraperService extends EventEmitter {
     return parsedRates;
   }
 
+  // Fast storage-only hydration for endpoints (like history) that do not need a blocking spot refresh.
+  async ensureRatesLoaded(): Promise<void> {
+    if (Object.keys(this.lastRates).length === 0) {
+      await this.init();
+    }
+  }
+
+  private async refreshIfUnlocked(): Promise<void> {
+    if (this.inflightBackgroundRefresh) {
+      return this.inflightBackgroundRefresh;
+    }
+
+    this.inflightBackgroundRefresh = (async () => {
+      if (this.storage.acquireLock) {
+        const acquired = await this.storage.acquireLock('market_refresh', 20);
+        if (!acquired) {
+          return;
+        }
+      }
+      await this.fetch();
+    })().finally(() => {
+      this.inflightBackgroundRefresh = null;
+    });
+
+    return this.inflightBackgroundRefresh;
+  }
+
   // On-demand stale-while-revalidate for serverless runtimes (Vercel Functions).
   async ensureFreshRates(waitUntil?: (promise: Promise<unknown>) => void): Promise<void> {
     const config = this.configService.getConfig();
@@ -497,32 +532,39 @@ export class ScraperService extends EventEmitter {
       await this.init();
     }
 
-    const hasRates = Object.keys(this.lastRates).length > 0;
-    const ageMs = this.lastFetchedAt ? Date.now() - this.lastFetchedAt.getTime() : Number.POSITIVE_INFINITY;
+    let hasRates = Object.keys(this.lastRates).length > 0;
+    let ageMs = this.lastFetchedAt ? Date.now() - this.lastFetchedAt.getTime() : Number.POSITIVE_INFINITY;
 
     if (hasRates && ageMs < ttlMs && !this.stale) {
       return;
     }
 
-    if (this.storage.meta.driver === 'upstash') {
+    const now = Date.now();
+    if (this.storage.meta.driver === 'upstash' && now - this.lastSharedSnapshotCheckMs >= 5000) {
+      this.lastSharedSnapshotCheckMs = now;
       const shared = await this.storage.getSnapshot();
       if (shared?.fetched_at_utc && shared.rates && Object.keys(shared.rates).length > 0) {
-        const sharedAge = Date.now() - new Date(shared.fetched_at_utc).getTime();
-        if (sharedAge < ttlMs && !shared.stale) {
+        const sharedTimeMs = new Date(shared.fetched_at_utc).getTime();
+        const sharedAge = now - sharedTimeMs;
+        if (!this.lastFetchedAt || sharedTimeMs > this.lastFetchedAt.getTime()) {
           this.lastRates = shared.rates;
           this.lastBubbles = shared.bubbles ?? computeCoinBubbles(shared.rates);
           this.lastArbitrage = shared.arbitrage ?? [];
-          this.stale = false;
+          this.stale = Boolean(shared.stale);
           this.lastFetchedAt = new Date(shared.fetched_at_utc);
           this.lastFetchedAtTehran = shared.fetched_at_tehran;
           this.aggregator.hydrateSources(shared.sources);
+          hasRates = true;
+          ageMs = sharedAge;
+        }
+        if (sharedAge < ttlMs && !shared.stale) {
           return;
         }
       }
     }
 
-    if (hasRates && ageMs < ttlMs * 5 && waitUntil) {
-      waitUntil(this.fetch());
+    if (hasRates && waitUntil) {
+      waitUntil(this.refreshIfUnlocked());
       return;
     }
 
@@ -687,6 +729,7 @@ export class ScraperService extends EventEmitter {
         degraded: sources.filter((s) => s.enabled && s.state === 'degraded').length,
         down: sources.filter((s) => s.enabled && s.state === 'down').length,
       },
+      sources,
       count: Object.keys(this.lastRates).length,
       rates: this.lastRates,
       bubbles: this.lastBubbles,

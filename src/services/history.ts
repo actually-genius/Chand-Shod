@@ -1,3 +1,4 @@
+import { getCache, metric } from '@vercel/functions';
 import { MASTER_ITEMS_BY_CODE } from '../catalog/items';
 import type {
   HistoryGranularity,
@@ -207,10 +208,26 @@ export function downsampleOhlcPoints(points: HistoryPoint[], maxPoints = 180): H
 export class HistoryProxyService {
   private readonly fetchImpl: typeof fetch;
   private readonly sourceCache = new Map<string, SourceCacheEntry>();
+  private readonly inflightRequests = new Map<string, Promise<SourceCacheEntry>>();
   private readonly maxCacheEntries = 400;
+  private runtimeCache: ReturnType<typeof getCache> | null | undefined = undefined;
 
   constructor(fetchImpl: typeof fetch = fetch) {
     this.fetchImpl = fetchImpl;
+  }
+
+  private getRuntimeCache(): ReturnType<typeof getCache> | null {
+    if (this.runtimeCache !== undefined) return this.runtimeCache;
+    if (!process.env.VERCEL) {
+      this.runtimeCache = null;
+      return null;
+    }
+    try {
+      this.runtimeCache = getCache({ namespace: 'chandshod-history' });
+    } catch {
+      this.runtimeCache = null;
+    }
+    return this.runtimeCache;
   }
 
   private getAvailableSourcesForSymbol(symbol: string, usdToman: number | null): HistorySourceOption[] {
@@ -316,37 +333,87 @@ export class HistoryProxyService {
     const cacheKey = `${symbol}:${range}:${srcId}`;
     const cached = this.sourceCache.get(cacheKey);
     if (cached && cached.expiresAtMs > Date.now()) {
+      metric('history.fetch.completed', 1, { source: srcId, cache: 'hit_memory', outcome: 'ok' });
       return cached;
     }
 
-    let rawPoints: HistoryPoint[] = [];
-    const defaultGranularity: HistoryGranularity = SOURCE_META[srcId]?.granularity ?? 'daily';
-
-    if (srcId === 'nobitex' && NOBITEX_UDF_MAP[symbol]) {
-      rawPoints = await this.fetchNobitexUdf(NOBITEX_UDF_MAP[symbol], range, liveToman);
-    } else if (srcId === 'wallex' && WALLEX_UDF_MAP[symbol]) {
-      rawPoints = await this.fetchWallexUdf(WALLEX_UDF_MAP[symbol], range, liveToman);
-    } else if (srcId === 'tgju' && itemKey) {
-      rawPoints = await this.fetchTgjuHistory(itemKey, unit, range);
-    } else if (srcId === 'coingecko' && COINGECKO_ID_MAP[symbol]) {
-      rawPoints = await this.fetchCoinGeckoHistory(COINGECKO_ID_MAP[symbol], unit, range, usdToman);
-    } else if (srcId === 'frankfurter' && category === 'fiat' && symbol !== 'USD' && usdToman) {
-      rawPoints = await this.fetchFrankfurterHistory(symbol, range, usdToman);
+    const existingInflight = this.inflightRequests.get(cacheKey);
+    if (existingInflight) {
+      return existingInflight;
     }
 
-    const granularity = inferGranularity(rawPoints, defaultGranularity);
-    const trimmed = trimPointsToRange(rawPoints, range, granularity);
-    const points = downsampleOhlcPoints(trimmed, 180);
+    const loader = (async (): Promise<SourceCacheEntry> => {
+      const startedAt = performance.now();
+      const runtimeCache = this.getRuntimeCache();
+      if (runtimeCache) {
+        try {
+          const remote = (await runtimeCache.get(cacheKey)) as SourceCacheEntry | null;
+          if (remote && Array.isArray(remote.points) && remote.points.length >= 2) {
+            const hydrated: SourceCacheEntry = {
+              ...remote,
+              expiresAtMs: Date.now() + TTL_BY_RANGE_MS[range],
+            };
+            this.putCache(cacheKey, hydrated);
+            metric('history.fetch.completed', 1, { source: srcId, cache: 'hit_runtime', outcome: 'ok' });
+            metric('history.fetch.duration_ms', performance.now() - startedAt, { source: srcId, cache: 'hit_runtime' });
+            return hydrated;
+          }
+        } catch {
+          // Runtime cache is best-effort; fall through to upstream fetch.
+        }
+      }
 
-    const entry: SourceCacheEntry = {
-      points,
-      granularity: inferGranularity(points, granularity),
-      cachedAtUtc: new Date().toISOString(),
-      expiresAtMs: Date.now() + (points.length >= 2 ? TTL_BY_RANGE_MS[range] : 45 * 1000),
-    };
+      let rawPoints: HistoryPoint[] = [];
+      const defaultGranularity: HistoryGranularity = SOURCE_META[srcId]?.granularity ?? 'daily';
 
-    this.putCache(cacheKey, entry);
-    return entry;
+      if (srcId === 'nobitex' && NOBITEX_UDF_MAP[symbol]) {
+        rawPoints = await this.fetchNobitexUdf(NOBITEX_UDF_MAP[symbol], range, liveToman);
+      } else if (srcId === 'wallex' && WALLEX_UDF_MAP[symbol]) {
+        rawPoints = await this.fetchWallexUdf(WALLEX_UDF_MAP[symbol], range, liveToman);
+      } else if (srcId === 'tgju' && itemKey) {
+        rawPoints = await this.fetchTgjuHistory(itemKey, unit, range);
+      } else if (srcId === 'coingecko' && COINGECKO_ID_MAP[symbol]) {
+        rawPoints = await this.fetchCoinGeckoHistory(COINGECKO_ID_MAP[symbol], unit, range, usdToman);
+      } else if (srcId === 'frankfurter' && category === 'fiat' && symbol !== 'USD' && usdToman) {
+        rawPoints = await this.fetchFrankfurterHistory(symbol, range, usdToman);
+      }
+
+      const granularity = inferGranularity(rawPoints, defaultGranularity);
+      const trimmed = trimPointsToRange(rawPoints, range, granularity);
+      const points = downsampleOhlcPoints(trimmed, 180);
+      const hasData = points.length >= 2;
+
+      const entry: SourceCacheEntry = {
+        points,
+        granularity: inferGranularity(points, granularity),
+        cachedAtUtc: new Date().toISOString(),
+        expiresAtMs: Date.now() + (hasData ? TTL_BY_RANGE_MS[range] : 45 * 1000),
+      };
+
+      this.putCache(cacheKey, entry);
+      if (hasData && runtimeCache) {
+        void runtimeCache
+          .set(cacheKey, entry, {
+            ttl: Math.floor(TTL_BY_RANGE_MS[range] / 1000),
+            tags: ['history', `history:${symbol}`],
+            name: 'history-series',
+          })
+          .catch(() => {});
+      }
+
+      metric('history.fetch.completed', 1, {
+        source: srcId,
+        cache: 'miss',
+        outcome: hasData ? 'ok' : 'empty',
+      });
+      metric('history.fetch.duration_ms', performance.now() - startedAt, { source: srcId, cache: 'miss' });
+      return entry;
+    })().finally(() => {
+      this.inflightRequests.delete(cacheKey);
+    });
+
+    this.inflightRequests.set(cacheKey, loader);
+    return loader;
   }
 
   private putCache(key: string, entry: SourceCacheEntry): void {

@@ -37,11 +37,11 @@
   "license": "MIT",
   "dependencies": {
     "@scalar/hono-api-reference": "^0.12.34",
+    "@vercel/functions": "^4.0.10",
     "botid": "^1.5.17",
     "cmdk": "^1.1.1",
     "hono": "^4.11.4",
     "lucide-react": "^1.96.0",
-    "motion": "^15.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
