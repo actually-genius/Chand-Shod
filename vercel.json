@@ -4,6 +4,10 @@
   "fluid": true,
   "rewrites": [
     {
+      "source": "/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/arbitrage",
       "destination": "/index.html"
     },

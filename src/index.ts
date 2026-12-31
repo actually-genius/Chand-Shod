@@ -79,10 +79,13 @@ app.get('*', async (c) => {
   }
 
   const assetUrl = new URL('/index.html', c.req.url);
-  const res = await fetch(assetUrl);
+  const res = await fetch(assetUrl, { redirect: 'manual' });
   if (res.ok) {
-    cachedFallbackIndexHtml = await res.text();
-    return new Response(cachedFallbackIndexHtml, {
+    const html = await res.text();
+    if (html.includes('<div id="root">')) {
+      cachedFallbackIndexHtml = html;
+    }
+    return new Response(html, {
       status: 200,
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
