@@ -4,6 +4,7 @@ import { PriceChart, type ScrubbedChartPoint } from '@/components/charts/PriceCh
 import { MagneticConverter } from '@/components/crafted/MagneticConverter';
 import { SpringNumberTicker } from '@/components/crafted/SpringNumberTicker';
 import { TactileTimeScrubber } from '@/components/crafted/TactileTimeScrubber';
+import { Select, type SelectOption } from '@/components/ui';
 import { useApp } from '@/context/AppContext';
 import {
   convertTomanToDisplayUnit,
@@ -702,6 +703,31 @@ export function MarketStagePage() {
   }, [history, chartScale]);
 
   const historySources = history?.symbol === activeSymbol ? (history.availableSources ?? []) : [];
+  const chartSourceOptions = useMemo<SelectOption<string>[]>(() => {
+    if (historySources.length <= 1) return [];
+    const activeAutoSource = historySources.find((s) => s.id === history?.sourceId);
+    const autoResolvedName = activeAutoSource
+      ? lang === 'fa'
+        ? activeAutoSource.labelFa
+        : activeAutoSource.label
+      : undefined;
+    return [
+      {
+        value: 'auto',
+        label: t(lang, 'chartSourceAuto'),
+        triggerLabel: autoResolvedName
+          ? `${t(lang, 'chartSourceAuto')} · ${autoResolvedName}`
+          : t(lang, 'chartSourceAuto'),
+        description: autoResolvedName,
+        keywords: `auto خودکار ${autoResolvedName ?? ''}`,
+      },
+      ...historySources.map((src) => ({
+        value: src.id,
+        label: lang === 'fa' ? src.labelFa : src.label,
+        keywords: `${src.id} ${src.label} ${src.labelFa}`,
+      })),
+    ];
+  }, [history?.sourceId, historySources, lang]);
   const historySpanSeconds =
     history?.points && history.points.length >= 2
       ? Math.max(0, history.points[history.points.length - 1].time - history.points[0].time)
@@ -896,55 +922,20 @@ export function MarketStagePage() {
 
             {/* Row 4: Per-source chart selector + Mode (Line/Candles) */}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-                {historySources.length > 1 ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setChartSource('auto');
-                        playTactileTick(soundEnabled, 'tick');
-                      }}
-                      className="min-h-[30px] px-2.5 rounded-lg border text-[11px] font-medium transition-colors shrink-0"
-                      style={{
-                        borderColor: chartSource === 'auto' ? 'var(--accent)' : 'var(--border-subtle)',
-                        backgroundColor: chartSource === 'auto' ? 'var(--accent-soft)' : 'var(--bg-canvas)',
-                        color: chartSource === 'auto' ? 'var(--accent)' : 'var(--text-secondary)',
-                      }}
-                    >
-                      {t(lang, 'chartSourceAuto')}
-                    </button>
-                    {historySources.map((src) => {
-                      const active = chartSource === src.id || (chartSource === 'auto' && history?.sourceId === src.id);
-                      const explicitlySelected = chartSource === src.id;
-                      return (
-                        <button
-                          key={src.id}
-                          type="button"
-                          onClick={() => {
-                            setChartSource(src.id);
-                            playTactileTick(soundEnabled, 'tick');
-                          }}
-                          className="min-h-[30px] px-2.5 rounded-lg border text-[11px] font-medium transition-colors shrink-0"
-                          style={{
-                            borderColor: explicitlySelected ? 'var(--accent)' : 'var(--border-subtle)',
-                            backgroundColor: explicitlySelected
-                              ? 'var(--accent-soft)'
-                              : active
-                                ? 'var(--bg-elevated)'
-                                : 'var(--bg-canvas)',
-                            color: explicitlySelected
-                              ? 'var(--accent)'
-                              : active
-                                ? 'var(--text-primary)'
-                                : 'var(--text-secondary)',
-                          }}
-                        >
-                          {lang === 'fa' ? src.labelFa : src.label}
-                        </button>
-                      );
-                    })}
-                  </>
+              <div className="flex flex-wrap items-center gap-2 py-0.5 min-w-0">
+                {chartSourceOptions.length > 1 ? (
+                  <Select
+                    variant="compact"
+                    align="start"
+                    minMenuWidthPx={196}
+                    value={chartSource}
+                    ariaLabel={t(lang, 'chartSourceAria')}
+                    options={chartSourceOptions}
+                    onChange={(nextSource) => {
+                      setChartSource(nextSource);
+                      playTactileTick(soundEnabled, 'tick');
+                    }}
+                  />
                 ) : history?.source ? (
                   <span className="text-[11px] text-[var(--text-secondary)]">
                     {t(lang, 'chartSourceLabel', {

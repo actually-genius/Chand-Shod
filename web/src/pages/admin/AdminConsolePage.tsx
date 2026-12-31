@@ -7,10 +7,13 @@ import {
   KeyRound,
   LogOut,
   Moon,
+  MoreHorizontal,
+  Pencil,
   Radio,
   RefreshCw,
   RotateCcw,
   Shield,
+  ShieldOff,
   Sliders,
   Sun,
   Terminal,
@@ -18,6 +21,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AnchoredMenu, AnchoredMenuItem } from '@/components/ui';
 import { useApp } from '@/context/AppContext';
 import { formatLatency, formatNumber, formatShortTime } from '@/lib/format';
 import { t } from '@/lib/i18n';
@@ -57,6 +61,7 @@ export function AdminConsolePage() {
   const [issuedKey, setIssuedKey] = useState<IssuedKeyNotice | null>(null);
   const [copiedSecret, setCopiedSecret] = useState(false);
   const [editingKey, setEditingKey] = useState<PublicApiKey | null>(null);
+  const [openKeyMenuId, setOpenKeyMenuId] = useState<string | null>(null);
 
   // Sources & Config state
   const [sources, setSources] = useState<ProviderStatus[]>([]);
@@ -784,31 +789,62 @@ export function AdminConsolePage() {
                     </div>
 
                     {k.source !== 'env' && (
-                      <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
-                        <button
-                          type="button"
-                          onClick={() => setEditingKey({ ...k })}
-                          className="flex-1 min-h-[44px] px-3 rounded-xl border border-[var(--border-subtle)] font-semibold"
+                      <div className="flex items-center justify-end pt-2 border-t border-[var(--border-subtle)]">
+                        <AnchoredMenu
+                          open={openKeyMenuId === `mobile:${k.id}`}
+                          onOpenChange={(nextOpen) => setOpenKeyMenuId(nextOpen ? `mobile:${k.id}` : null)}
+                          ariaLabel={t(lang, 'adminKeyActions', { name: k.name })}
+                          align="end"
+                          menuWidthPx={180}
+                          menuHeightEstimatePx={k.status === 'active' ? 148 : 104}
+                          trigger={(triggerProps) => (
+                            <button
+                              {...triggerProps}
+                              type="button"
+                              className={`min-h-[44px] px-3.5 rounded-xl border bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-xs font-semibold inline-flex items-center gap-2 transition-colors ${
+                                openKeyMenuId === `mobile:${k.id}`
+                                  ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/20 text-[var(--accent)]'
+                                  : 'border-[var(--border-subtle)] text-[var(--text-primary)]'
+                              }`}
+                            >
+                              <span>{t(lang, 'adminManageKey')}</span>
+                              <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          )}
                         >
-                          {t(lang, 'adminEdit')}
-                        </button>
-                        {k.status === 'active' && (
-                          <button
-                            type="button"
-                            onClick={() => void handleRevokeKey(k.id)}
-                            className="min-h-[44px] px-3 rounded-xl border border-[var(--border-subtle)] text-[var(--accent)] font-semibold"
+                          <AnchoredMenuItem
+                            icon={<Pencil className="w-4 h-4 text-[var(--text-secondary)]" />}
+                            onClick={() => {
+                              setOpenKeyMenuId(null);
+                              setEditingKey({ ...k });
+                            }}
                           >
-                            {t(lang, 'adminRevoke')}
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteKey(k.id)}
-                          aria-label={`Delete ${k.name}`}
-                          className="min-w-[44px] min-h-[44px] rounded-xl border border-[var(--border-subtle)] text-[var(--down)] inline-flex items-center justify-center"
-                        >
-                          <Trash2 className="w-4 h-4" aria-hidden="true" />
-                        </button>
+                            {t(lang, 'adminEdit')}
+                          </AnchoredMenuItem>
+                          {k.status === 'active' && (
+                            <AnchoredMenuItem
+                              icon={<ShieldOff className="w-4 h-4" />}
+                              tone="accent"
+                              onClick={() => {
+                                setOpenKeyMenuId(null);
+                                void handleRevokeKey(k.id);
+                              }}
+                            >
+                              {t(lang, 'adminRevoke')}
+                            </AnchoredMenuItem>
+                          )}
+                          <div className="border-t border-[var(--border-subtle)] my-1" role="separator" />
+                          <AnchoredMenuItem
+                            icon={<Trash2 className="w-4 h-4" />}
+                            tone="danger"
+                            onClick={() => {
+                              setOpenKeyMenuId(null);
+                              void handleDeleteKey(k.id);
+                            }}
+                          >
+                            {t(lang, 'adminDelete')}
+                          </AnchoredMenuItem>
+                        </AnchoredMenu>
                       </div>
                     )}
                   </article>
@@ -882,32 +918,61 @@ export function AdminConsolePage() {
                         </td>
                         <td className="py-3 px-4 text-end">
                           {k.source !== 'env' ? (
-                            <div className="inline-flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => setEditingKey({ ...k })}
-                                className="min-h-[36px] px-2.5 rounded-lg border border-[var(--border-subtle)] hover:bg-[var(--bg-elevated)] font-semibold"
-                              >
-                                {t(lang, 'adminEdit')}
-                              </button>
-                              {k.status === 'active' && (
+                            <AnchoredMenu
+                              open={openKeyMenuId === `desktop:${k.id}`}
+                              onOpenChange={(nextOpen) => setOpenKeyMenuId(nextOpen ? `desktop:${k.id}` : null)}
+                              ariaLabel={t(lang, 'adminKeyActions', { name: k.name })}
+                              align="end"
+                              menuWidthPx={180}
+                              menuHeightEstimatePx={k.status === 'active' ? 148 : 104}
+                              trigger={(triggerProps) => (
                                 <button
+                                  {...triggerProps}
                                   type="button"
-                                  onClick={() => void handleRevokeKey(k.id)}
-                                  className="min-h-[36px] px-2.5 rounded-lg border border-[var(--border-subtle)] text-[var(--accent)] hover:bg-[var(--accent-soft)] font-semibold"
+                                  className={`min-h-[38px] px-3 rounded-xl border bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                                    openKeyMenuId === `desktop:${k.id}`
+                                      ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/20 text-[var(--accent)]'
+                                      : 'border-[var(--border-subtle)] text-[var(--text-primary)]'
+                                  }`}
                                 >
-                                  {t(lang, 'adminRevoke')}
+                                  <span>{t(lang, 'adminManageKey')}</span>
+                                  <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
                                 </button>
                               )}
-                              <button
-                                type="button"
-                                onClick={() => void handleDeleteKey(k.id)}
-                                aria-label={`Delete ${k.name}`}
-                                className="min-w-[36px] min-h-[36px] rounded-lg border border-[var(--border-subtle)] text-[var(--down)] hover:bg-[var(--down-soft)] inline-flex items-center justify-center"
+                            >
+                              <AnchoredMenuItem
+                                icon={<Pencil className="w-4 h-4 text-[var(--text-secondary)]" />}
+                                onClick={() => {
+                                  setOpenKeyMenuId(null);
+                                  setEditingKey({ ...k });
+                                }}
                               >
-                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                              </button>
-                            </div>
+                                {t(lang, 'adminEdit')}
+                              </AnchoredMenuItem>
+                              {k.status === 'active' && (
+                                <AnchoredMenuItem
+                                  icon={<ShieldOff className="w-4 h-4" />}
+                                  tone="accent"
+                                  onClick={() => {
+                                    setOpenKeyMenuId(null);
+                                    void handleRevokeKey(k.id);
+                                  }}
+                                >
+                                  {t(lang, 'adminRevoke')}
+                                </AnchoredMenuItem>
+                              )}
+                              <div className="border-t border-[var(--border-subtle)] my-1" role="separator" />
+                              <AnchoredMenuItem
+                                icon={<Trash2 className="w-4 h-4" />}
+                                tone="danger"
+                                onClick={() => {
+                                  setOpenKeyMenuId(null);
+                                  void handleDeleteKey(k.id);
+                                }}
+                              >
+                                {t(lang, 'adminDelete')}
+                              </AnchoredMenuItem>
+                            </AnchoredMenu>
                           ) : (
                             <span className="text-[var(--text-secondary)]">ENV</span>
                           )}

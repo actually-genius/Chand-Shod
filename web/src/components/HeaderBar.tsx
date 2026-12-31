@@ -1,5 +1,6 @@
-import { Code2, Moon, SlidersHorizontal, Sun, Volume2, VolumeX, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Code2, Moon, SlidersHorizontal, Sun, Volume2, VolumeX } from 'lucide-react';
+import { useState } from 'react';
+import { AnchoredMenu, AnchoredMenuItem } from '@/components/ui';
 import { useApp } from '@/context/AppContext';
 import { formatNumber } from '@/lib/format';
 import { t } from '@/lib/i18n';
@@ -21,34 +22,14 @@ export function HeaderBar() {
     market,
   } = useApp();
 
-  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const healthy = market?.sourcesSummary.healthy ?? 0;
   const total = market?.sourcesSummary.total ?? 25;
   const stale = Boolean(market?.stale);
 
-  useEffect(() => {
-    if (!mobileSheetOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setMobileSheetOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [mobileSheetOpen]);
-
-  const closeSheet = () => {
-    setMobileSheetOpen(false);
-    triggerRef.current?.focus();
-  };
-
   return (
-    <>
-      {/* Compact single-row sticky header on mobile (56px), full utility bar on tablet/desktop */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/95 backdrop-blur-sm">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
           {/* Left: Brand + Live Source Health */}
           <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
@@ -204,104 +185,93 @@ export function HeaderBar() {
               )}
             </button>
 
-            <button
-              ref={triggerRef}
-              type="button"
-              onClick={() => setMobileSheetOpen(true)}
-              aria-expanded={mobileSheetOpen}
-              aria-haspopup="dialog"
-              aria-label={t(lang, 'mobileOptions')}
-              className="min-w-[44px] min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] active:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--accent)]"
+            <AnchoredMenu
+              open={mobileMenuOpen}
+              onOpenChange={setMobileMenuOpen}
+              ariaLabel={t(lang, 'mobileOptions')}
+              align="end"
+              menuWidthPx={268}
+              menuHeightEstimatePx={204}
+              trigger={(triggerProps) => (
+                <button
+                  {...triggerProps}
+                  type="button"
+                  aria-label={t(lang, 'mobileOptions')}
+                  className={`min-w-[44px] min-h-[44px] rounded-xl border bg-[var(--bg-surface)] active:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--accent)] transition-colors ${
+                    mobileMenuOpen
+                      ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/20'
+                      : 'border-[var(--border-subtle)]'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+                </button>
+              )}
             >
-              <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
-            </button>
+              <div className="px-2 pt-1.5 pb-2 space-y-2">
+                <span className="block text-[11px] font-semibold text-[var(--text-secondary)]">
+                  {t(lang, 'ariaUnitGroup')}
+                </span>
+                <div
+                  className="grid grid-cols-3 gap-1 p-0.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/80"
+                  role="group"
+                  aria-label={t(lang, 'ariaUnitGroup')}
+                >
+                  {UNITS.map((u) => {
+                    const active = unit === u;
+                    const label =
+                      u === 'toman'
+                        ? t(lang, 'unitToman')
+                        : u === 'rial'
+                          ? t(lang, 'unitRial')
+                          : t(lang, 'unitUsd');
+                    return (
+                      <button
+                        key={u}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setUnit(u)}
+                        className="min-h-[38px] rounded-lg text-xs font-bold transition-colors"
+                        style={{
+                          backgroundColor: active ? 'var(--accent)' : 'transparent',
+                          color: active ? 'var(--accent-ink)' : 'var(--text-primary)',
+                        }}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="border-t border-[var(--border-subtle)] my-1" role="separator" />
+
+              <AnchoredMenuItem
+                icon={
+                  soundEnabled ? (
+                    <Volume2 className="w-4 h-4 text-[var(--accent)]" />
+                  ) : (
+                    <VolumeX className="w-4 h-4 text-[var(--text-secondary)]" />
+                  )
+                }
+                tone={soundEnabled ? 'accent' : 'default'}
+                onClick={() => {
+                  toggleSound();
+                  setMobileMenuOpen(false);
+                }}
+              >
+                {soundEnabled ? t(lang, 'soundOn') : t(lang, 'soundOff')}
+              </AnchoredMenuItem>
+
+              <AnchoredMenuItem
+                href="/docs"
+                icon={<Code2 className="w-4 h-4 text-[var(--accent)]" />}
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                {t(lang, 'navDocs')}
+              </AnchoredMenuItem>
+            </AnchoredMenu>
           </div>
         </div>
       </header>
-
-      {/* Mobile Bottom Sheet for Unit Switcher, Sound Toggle & API Docs */}
-      {mobileSheetOpen && (
-        <div
-          className="fixed inset-0 z-50 sm:hidden flex items-end bg-black/65"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t(lang, 'mobileOptions')}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) closeSheet();
-          }}
-        >
-          <div
-            className="w-full rounded-t-3xl border-t border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 space-y-5"
-            style={{ paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))' }}
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-[var(--text-primary)]">{t(lang, 'mobileOptions')}</h2>
-              <button
-                type="button"
-                onClick={closeSheet}
-                aria-label={t(lang, 'close')}
-                className="min-w-[44px] min-h-[44px] rounded-xl border border-[var(--border-subtle)] inline-flex items-center justify-center text-[var(--text-secondary)]"
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              <span className="block text-xs font-medium text-[var(--text-secondary)]">
-                {lang === 'fa' ? 'واحد نمایش قیمت‌ها' : 'Display currency unit'}
-              </span>
-              <div className="grid grid-cols-3 gap-2" role="group" aria-label={t(lang, 'ariaUnitGroup')}>
-                {UNITS.map((u) => {
-                  const active = unit === u;
-                  const label =
-                    u === 'toman'
-                      ? t(lang, 'unitToman')
-                      : u === 'rial'
-                        ? t(lang, 'unitRial')
-                        : t(lang, 'unitUsd');
-                  return (
-                    <button
-                      key={u}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setUnit(u)}
-                      className="min-h-[46px] rounded-xl border text-xs font-bold transition-colors"
-                      style={{
-                        backgroundColor: active ? 'var(--accent)' : 'var(--bg-canvas)',
-                        borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
-                        color: active ? 'var(--accent-ink)' : 'var(--text-primary)',
-                      }}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={toggleSound}
-                aria-pressed={soundEnabled}
-                className="min-h-[48px] px-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs font-semibold inline-flex items-center justify-center gap-2"
-                style={{ color: soundEnabled ? 'var(--accent)' : 'var(--text-primary)' }}
-              >
-                {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-                <span>{soundEnabled ? t(lang, 'soundOn') : t(lang, 'soundOff')}</span>
-              </button>
-
-              <a
-                href="/docs"
-                className="min-h-[48px] px-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center justify-center gap-2"
-              >
-                <Code2 className="w-4 h-4 text-[var(--accent)]" aria-hidden="true" />
-                <span>{t(lang, 'navDocs')}</span>
-              </a>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
   );
 }

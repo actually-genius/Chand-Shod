@@ -1,5 +1,6 @@
 import { ArrowUpDown } from 'lucide-react';
 import { memo, useEffect, useMemo, useState } from 'react';
+import { Select, type SelectOption } from '@/components/ui';
 import { useApp } from '@/context/AppContext';
 import { formatNumber } from '@/lib/format';
 import { t } from '@/lib/i18n';
@@ -75,20 +76,45 @@ export const MagneticConverter = memo(function MagneticConverter({ rates, defaul
   const targetIsIran = toCode === 'TOMAN' || toCode === 'RIAL';
   const decimals = targetIsIran ? 0 : converted !== null && converted >= 100 ? 2 : 5;
 
-  const labelFor = (code: string) => {
-    if (code === 'TOMAN') return lang === 'fa' ? 'تومان' : 'TOMAN';
-    if (code === 'RIAL') return lang === 'fa' ? 'ریال' : 'RIAL';
-    const r = rates[code];
-    if (!r) return code;
-    return lang === 'fa' ? `${code} · ${r.name}` : `${code} · ${r.name_en}`;
-  };
-
   const shortCodeLabel = (code: string) => {
     if (code === 'TOMAN') return lang === 'fa' ? 'تومان' : 'TOMAN';
     if (code === 'RIAL') return lang === 'fa' ? 'ریال' : 'RIAL';
     if (lang === 'fa') return rates[code]?.name ?? code;
     return code;
   };
+
+  const selectOptions = useMemo<SelectOption<string>[]>(
+    () =>
+      options.map((code) => {
+        if (code === 'TOMAN') {
+          return {
+            value: code,
+            label: lang === 'fa' ? 'تومان' : 'TOMAN',
+            triggerLabel: lang === 'fa' ? 'تومان' : 'TOMAN',
+            description: lang === 'fa' ? 'واحد رایج بازار ایران' : 'Iranian Toman',
+            keywords: 'toman tmn irr تومان',
+          };
+        }
+        if (code === 'RIAL') {
+          return {
+            value: code,
+            label: lang === 'fa' ? 'ریال' : 'RIAL',
+            triggerLabel: lang === 'fa' ? 'ریال' : 'RIAL',
+            description: lang === 'fa' ? 'ریال ایران' : 'Iranian Rial',
+            keywords: 'rial irr ریال',
+          };
+        }
+        const r = rates[code];
+        return {
+          value: code,
+          label: code,
+          triggerLabel: shortCodeLabel(code),
+          description: r ? (lang === 'fa' ? r.name : r.name_en) : undefined,
+          keywords: r ? `${code} ${r.name_en} ${r.name}` : code,
+        };
+      }),
+    [lang, options, rates],
+  );
 
   return (
     <section
@@ -126,24 +152,30 @@ export const MagneticConverter = memo(function MagneticConverter({ rates, defaul
             />
           </div>
           <div className="col-span-5 min-w-0">
-            <label htmlFor="conv-from-select" className="block text-xs text-[var(--text-secondary)] mb-1">
+            <label
+              id="conv-from-label"
+              htmlFor="conv-from-select"
+              className="block text-xs text-[var(--text-secondary)] mb-1"
+            >
               {t(lang, 'converterFrom')}
             </label>
-            <select
+            <Select
               id="conv-from-select"
+              ariaLabelledBy="conv-from-label"
               value={fromCode}
-              onChange={(e) => {
-                setFromCode(e.target.value);
+              onChange={(nextCode) => {
+                setFromCode(nextCode);
                 playTactileTick(soundEnabled, 'tick');
               }}
-              className="w-full h-[44px] px-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)] text-xs font-semibold leading-normal"
-            >
-              {options.map((code) => (
-                <option key={code} value={code}>
-                  {labelFor(code)}
-                </option>
-              ))}
-            </select>
+              options={selectOptions}
+              align="end"
+              minMenuWidthPx={236}
+              searchable
+              searchPlaceholder={t(lang, 'selectSearchPlaceholder')}
+              emptyMessage={t(lang, 'selectEmpty')}
+              placeholder={t(lang, 'selectPlaceholder')}
+              className="h-[44px]"
+            />
           </div>
         </div>
 
@@ -174,24 +206,30 @@ export const MagneticConverter = memo(function MagneticConverter({ rates, defaul
             </output>
           </div>
           <div className="col-span-5 min-w-0">
-            <label htmlFor="conv-to-select" className="block text-xs text-[var(--text-secondary)] mb-1">
+            <label
+              id="conv-to-label"
+              htmlFor="conv-to-select"
+              className="block text-xs text-[var(--text-secondary)] mb-1"
+            >
               {t(lang, 'converterTo')}
             </label>
-            <select
+            <Select
               id="conv-to-select"
+              ariaLabelledBy="conv-to-label"
               value={toCode}
-              onChange={(e) => {
-                setToCode(e.target.value);
+              onChange={(nextCode) => {
+                setToCode(nextCode);
                 playTactileTick(soundEnabled, 'tick');
               }}
-              className="w-full h-[44px] px-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)] text-xs font-semibold leading-normal"
-            >
-              {options.map((code) => (
-                <option key={code} value={code}>
-                  {labelFor(code)}
-                </option>
-              ))}
-            </select>
+              options={selectOptions}
+              align="end"
+              minMenuWidthPx={236}
+              searchable
+              searchPlaceholder={t(lang, 'selectSearchPlaceholder')}
+              emptyMessage={t(lang, 'selectEmpty')}
+              placeholder={t(lang, 'selectPlaceholder')}
+              className="h-[44px]"
+            />
           </div>
         </div>
       </div>
